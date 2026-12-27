@@ -2,6 +2,12 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.1.0-yvcruz.6] - 2026-12-27
+
+### Added
+- Injected `ForkVersion` (`MAJOR.MINOR.PATCH-release` from `VERSION`) via `buildscripts/gen-ldflags.go` into `cmd/build-constants.go` and `cmd/main.go` (`minio --version` and startup banner).
+- Added `docs/SECURITY_AUDIT.md` with full `govulncheck` security audit findings (79 reachable CVEs across 12 modules and Go stdlib) and remediation roadmap.
+
 ## [0.1.0-yvcruz.5] - 2026-12-27
 
 ### Fixed

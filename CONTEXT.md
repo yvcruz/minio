@@ -23,6 +23,6 @@
 
 ## 4. Roadmap
 1. **Baseline & Migration (Active):** Reproducible `linux/amd64` build (`GOPROXY=https://proxy.golang.org,direct` due to deleted upstream `github.com/minio/console`), migration verification from `2025-07-23`, and staged rollout across `minio-0..minio-3`.
-2. **Security Audit:** Thorough audit of dependencies (`go.mod`), S3/IAM/HTTP surfaces, and modern hardening.
+2. **Security Audit (Completed Baseline — see `docs/SECURITY_AUDIT.md`):** `govulncheck` identified 79 reachable CVEs across 12 Go modules (`x/net`, `x/crypto`, `pkg/sftp`, `klauspost/compress`, `go-jose/v4`, `gobwas/ws`, `amqp091-go`, `paho.mqtt.golang`, `prometheus`, `otel`, `grpc`, `x/text`) and Go stdlib (fixed in `go1.26.12`). Remediation pending `go1.26` CentOS 8 confirmation.
 3. **Custom Admin Interface:** Replace disabled/deleted `minio/console` with a tailored, hardened administrative UI meeting project standards.
 4. **Seamless Read/Write Rules:** Implement configurable read/write rule mechanisms without altering official protocols or introducing vulnerabilities.

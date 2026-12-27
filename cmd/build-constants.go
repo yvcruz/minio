@@ -69,4 +69,7 @@ var (
 
 	// ForkOrigin - fork maintainer and origin description.
 	ForkOrigin = "Fork of official MinIO repository maintained by yvcruz@gitz17.uci.cu"
+
+	// ForkVersion - semantic fork version (MAJOR.MINOR.PATCH-release) injected from VERSION.
+	ForkVersion = "0.0.0-dev"
 )
