@@ -66,4 +66,7 @@ var (
 
 	// MinioLicense - MinIO server license.
 	MinioLicense = "GNU AGPLv3 - https://www.gnu.org/licenses/agpl-3.0.html"
+
+	// ForkOrigin - fork maintainer and origin description.
+	ForkOrigin = "Fork of official MinIO repository maintained by yvcruz@gitz17.uci.cu"
 )

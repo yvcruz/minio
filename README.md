@@ -1,3 +1,11 @@
+> [!IMPORTANT]
+> **FORK NOTICE (`yvcruz@gitz17.uci.cu`):**
+> This repository is a maintained fork of the official MinIO repository (originally archived on 2026-04-25), maintained by `yvcruz@gitz17.uci.cu` (current fork version in [VERSION](VERSION)).
+> See [CONTEXT.md](CONTEXT.md) for architecture, production target (`CentOS Stream 8`, `linux/amd64`), and roadmap, and [CHANGELOG.md](CHANGELOG.md) for release notes.
+>
+> **Reproducible Build (Linux `amd64` / CentOS Stream 8):**
+> Because upstream `github.com/minio/console` was removed from GitHub, build using `GOPROXY=https://proxy.golang.org,direct` and `GOTOOLCHAIN=go1.24.8` (for CentOS Stream 8 compatibility), or run `pwsh -File buildscripts/build-fork.ps1`.
+
 > [!NOTE]
 > **THIS REPOSITORY IS NO LONGER MAINTAINED.**
 >

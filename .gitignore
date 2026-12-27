@@ -2,6 +2,8 @@
 cover.out
 *~
 minio
+minio.exe
+build/*
 !*/
 site/
 **/*.test
@@ -28,7 +30,9 @@ healing-*
 inspect*.zip
 200M*
 hash-set
-minio.RELEASE*
+minio
+minio.exe
+build/*.RELEASE*
 mc
 nancy
 inspects/*
