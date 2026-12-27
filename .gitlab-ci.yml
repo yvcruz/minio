@@ -16,6 +16,12 @@ variables:
   TARGET_OS: "linux"
   TARGET_ARCH: "amd64"
   MINIO_NODES: "172.28.117.33 172.28.117.34 172.28.117.35 172.28.117.36"
+  HTTP_PROXY: "http://172.28.117.128:3128"
+  HTTPS_PROXY: "http://172.28.117.128:3128"
+  http_proxy: "http://172.28.117.128:3128"
+  https_proxy: "http://172.28.117.128:3128"
+  NO_PROXY: "localhost,127.0.0.1,gitz17.uci.cu,172.28.117.0/24"
+  no_proxy: "localhost,127.0.0.1,gitz17.uci.cu,172.28.117.0/24"
 
 default:
   tags:

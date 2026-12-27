@@ -5,7 +5,7 @@
 >
 > **Reproducible Build (Linux `amd64` / CentOS Stream 8):**
 > Because upstream `github.com/minio/console` was removed from GitHub, build using `GOPROXY=https://proxy.golang.org,direct` and `GOTOOLCHAIN=go1.24.8` (for CentOS Stream 8 compatibility), or run `pwsh -File buildscripts/build-fork.ps1` (Windows) / `./buildscripts/build-fork.sh` (Linux).
-> Automated CI/CD rolling deployment to the 4-node cluster is defined in [.gitlab-ci.yml](.gitlab-ci.yml) using [buildscripts/deploy-node.sh](buildscripts/deploy-node.sh).
+> Automated CI/CD rolling deployment to the 4-node cluster is defined in [.gitlab-ci.yml](.gitlab-ci.yml) using [buildscripts/deploy-node.sh](buildscripts/deploy-node.sh) (uses `http://172.28.117.128:3128` for external Go proxy access with `NO_PROXY` for internal hosts).
 
 > [!NOTE]
 > **THIS REPOSITORY IS NO LONGER MAINTAINED.**

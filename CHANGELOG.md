@@ -2,6 +2,11 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.1.0-yvcruz.5] - 2026-12-27
+
+### Fixed
+- Configured corporate HTTP/HTTPS proxy (`http://172.28.117.128:3128`) and `NO_PROXY` (`localhost,127.0.0.1,gitz17.uci.cu,172.28.117.0/24`) in `.gitlab-ci.yml` so Go toolchain/module downloads from `proxy.golang.org` succeed from the internal runner network.
+
 ## [0.1.0-yvcruz.4] - 2026-12-27
 
 ### Fixed
