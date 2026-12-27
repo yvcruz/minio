@@ -2,6 +2,18 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.1.0-yvcruz.4] - 2026-12-27
+
+### Fixed
+- Updated `buildscripts/deploy-node.sh` and `.gitlab-ci.yml` to use a coordinated two-phase cluster deploy (stage/verify/swap binary on all 4 nodes first, then restart all peers together and verify `/minio/health/ready`, with full cluster rollback on failure), respecting MinIO's distributed peer binary checksum check (`cmd/bootstrap-peer-server.go`).
+
+## [0.1.0-yvcruz.3] - 2026-12-27
+
+### Added
+- Added `.gitlab-ci.yml` pipeline with `test`, `build`, `deploy` (rolling node-by-node on `172.28.117.33..36` with `resource_group: minio-prod-cluster`), and `clean-up` (`when: always`) stages for a dedicated `minio-prod` GitLab Runner.
+- Added `buildscripts/build-fork.sh` for Linux/CI reproducible builds (`go1.24.8`, `CGO_ENABLED=0`, SHA-256 generation).
+- Added `buildscripts/deploy-node.sh` with SHA-256 verification, `--version` pre-flight check, timestamped binary backup, SELinux `restorecon`, `systemd` restart, health-check wait, and automatic rollback on failure.
+
 ## [0.1.0-yvcruz.2] - 2026-12-27
 
 ### Fixed

@@ -4,7 +4,8 @@
 > See [CONTEXT.md](CONTEXT.md) for architecture, production target (`CentOS Stream 8`, `linux/amd64`), and roadmap, and [CHANGELOG.md](CHANGELOG.md) for release notes.
 >
 > **Reproducible Build (Linux `amd64` / CentOS Stream 8):**
-> Because upstream `github.com/minio/console` was removed from GitHub, build using `GOPROXY=https://proxy.golang.org,direct` and `GOTOOLCHAIN=go1.24.8` (for CentOS Stream 8 compatibility), or run `pwsh -File buildscripts/build-fork.ps1`.
+> Because upstream `github.com/minio/console` was removed from GitHub, build using `GOPROXY=https://proxy.golang.org,direct` and `GOTOOLCHAIN=go1.24.8` (for CentOS Stream 8 compatibility), or run `pwsh -File buildscripts/build-fork.ps1` (Windows) / `./buildscripts/build-fork.sh` (Linux).
+> Automated CI/CD rolling deployment to the 4-node cluster is defined in [.gitlab-ci.yml](.gitlab-ci.yml) using [buildscripts/deploy-node.sh](buildscripts/deploy-node.sh).
 
 > [!NOTE]
 > **THIS REPOSITORY IS NO LONGER MAINTAINED.**

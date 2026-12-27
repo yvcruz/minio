@@ -1,0 +1,83 @@
+# GitLab CI/CD pipeline for yvcruz@gitz17.uci.cu MinIO fork
+# Requires a dedicated gitlab-runner (shell or docker executor) inside the
+# 172.28.117.0/24 network tagged with `minio-prod`.
+
+stages:
+  - test
+  - build
+  - deploy
+  - clean-up
+
+variables:
+  GOPROXY: "https://proxy.golang.org,direct"
+  GOTOOLCHAIN: "go1.24.8"
+  CGO_ENABLED: "0"
+  MINIO_RELEASE: "RELEASE"
+  TARGET_OS: "linux"
+  TARGET_ARCH: "amd64"
+  MINIO_NODES: "172.28.117.33 172.28.117.34 172.28.117.35 172.28.117.36"
+
+default:
+  tags:
+    - minio-prod
+
+test:
+  stage: test
+  script:
+    - go version
+    - go test -tags kqueue -run "TestFormatErasure|TestXLMeta" ./cmd
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+build:
+  stage: build
+  needs:
+    - job: test
+  script:
+    - chmod +x buildscripts/build-fork.sh
+    - ./buildscripts/build-fork.sh "${TARGET_OS}" "${TARGET_ARCH}" "build"
+    - test -s "build/minio-${TARGET_OS}-${TARGET_ARCH}"
+  artifacts:
+    name: "minio-${CI_COMMIT_SHORT_SHA}"
+    paths:
+      - build/minio-linux-amd64
+      - build/minio-linux-amd64.sha256
+    expire_in: 7 days
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+deploy:
+  stage: deploy
+  needs:
+    - job: build
+      artifacts: true
+  resource_group: minio-prod-cluster
+  before_script:
+    - 'command -v ssh-agent >/dev/null && eval "$(ssh-agent -s)"'
+    - |
+      if [ -n "${SSH_PRIVATE_KEY:-}" ]; then
+        mkdir -p ~/.ssh
+        chmod 700 ~/.ssh
+        echo "${SSH_PRIVATE_KEY}" | tr -d '\r' | ssh-add -
+      fi
+  script:
+    - chmod +x buildscripts/deploy-node.sh
+    - EXPECTED_SHA256="$(awk '{print $1}' build/minio-linux-amd64.sha256)"
+    - ./buildscripts/deploy-node.sh "build/minio-linux-amd64" "${EXPECTED_SHA256}" ${MINIO_NODES}
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+clean-up:
+  stage: clean-up
+  when: always
+  script:
+    - rm -rf build/ || true
+    - ssh-agent -k >/dev/null 2>&1 || true
+    - go clean -testcache || true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
