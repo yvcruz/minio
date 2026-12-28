@@ -155,7 +155,7 @@ func (b *minioConsoleBackend) loadUsageCached(ctx context.Context, objAPI Object
 
 func (b *minioConsoleBackend) ClusterDetails(ctx context.Context) adminconsole.ClusterDetails {
 	b.cacheMu.Lock()
-	if b.cachedDet != nil && time.Since(b.cachedDetAt) < 10*time.Second {
+	if b.cachedDet != nil && time.Since(b.cachedDetAt) < 15*time.Second {
 		det := *b.cachedDet
 		b.cacheMu.Unlock()
 		det.Summary = b.ClusterSummary(ctx)
@@ -171,11 +171,22 @@ func (b *minioConsoleBackend) ClusterDetails(ctx context.Context) adminconsole.C
 		return det
 	}
 
-	tCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	// Query local and peer node properties directly with a dedicated timeout,
+	// avoiding slow LDAP/logger/lambda/dataUsage overhead in getServerInfo.
+	peerCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	info := getServerInfo(tCtx, true, false, nil)
-	for _, srv := range info.Servers {
+	local := getLocalServerProperty(globalEndpoints, nil, false)
+	var servers []madmin.ServerProperties
+	if globalNotificationSys != nil {
+		servers = globalNotificationSys.ServerInfo(peerCtx, false)
+	}
+	servers = append(servers, local)
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Endpoint < servers[j].Endpoint
+	})
+
+	for _, srv := range servers {
 		node := adminconsole.NodeDetail{
 			Endpoint: srv.Endpoint,
 			State:    srv.State,
@@ -188,7 +199,7 @@ func (b *minioConsoleBackend) ClusterDetails(ctx context.Context) adminconsole.C
 		}
 		for _, d := range srv.Disks {
 			node.DrivesTotal++
-			if d.State == "ok" {
+			if strings.EqualFold(d.State, "ok") {
 				node.DrivesOK++
 				det.OnlineDrives++
 			} else {

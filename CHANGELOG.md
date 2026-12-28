@@ -2,6 +2,11 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.4.6-yvcruz.1] - 2026-12-28
+
+### Fixed
+- **Accurate & Fast Cluster Node/Drive Telemetry:** Replaced the heavy `getServerInfo` call (which ran LDAP/logger/lambda/dataUsage checks under a 4s timeout and caused remote peers to time out and appear as 12 drives offline) with direct `getLocalServerProperty` + `globalNotificationSys.ServerInfo` (`10s` dedicated timeout, sorted by endpoint, `15s` cache) in `cmd/console-server.go`.
+
 ## [0.4.5-yvcruz.1] - 2026-12-28
 
 ### Improved
