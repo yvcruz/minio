@@ -1,14 +1,78 @@
 > [!IMPORTANT]
 > **FORK NOTICE (`yvcruz@gitz17.uci.cu`):**
-> This repository is a maintained fork of the official MinIO repository (originally archived on 2026-04-25), maintained by `yvcruz@gitz17.uci.cu` (current fork version in [VERSION](VERSION)).
-> See [CONTEXT.md](CONTEXT.md) for architecture, production target (`CentOS Stream 8`, `linux/amd64`), and roadmap, [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) for the security audit, and [CHANGELOG.md](CHANGELOG.md) for release notes.
+> This repository is an actively maintained fork of the official MinIO repository (archived on 2026-04-25), maintained by `yvcruz@gitz17.uci.cu`. Current fork version: see [VERSION](VERSION).
 >
-> **Reproducible Build (Linux `amd64` / CentOS Stream 8):**
-> Upstream `github.com/minio/console` has been removed and replaced with the built-in hardened `internal/adminconsole` UI (enterprise light theme with sentence-case ES/EN i18n, `My Account` security center, direct cached cluster node/drive telemetry, server/session logs, bucket/file/policy/R/W-rules sub-tabs with direct per-bucket access and ghost-folder deletion, custom R/W rule builders, and all IAM/Root/service-account keys and user status controls). Build using `GOPROXY=https://proxy.golang.org,direct` and `GOTOOLCHAIN=go1.26.12` (verified on CentOS Stream 8), or run `pwsh -File buildscripts/build-fork.ps1` (Windows) / `./buildscripts/build-fork.sh` (Linux).
-> Console bootstrap credentials can be set via `MINIO_CONSOLE_SUDO_USER` and `MINIO_CONSOLE_SUDO_PASSWORD` (otherwise a random initial `sudo` password is generated and logged on first startup).
-> Automated CI/CD rolling deployment to the 4-node cluster is defined in [.gitlab-ci.yml](.gitlab-ci.yml) using [buildscripts/deploy-node.sh](buildscripts/deploy-node.sh) (uses `http://172.28.117.128:3128` for external Go proxy access with `NO_PROXY` for internal hosts).
+> - **Architecture & Roadmap:** [CONTEXT.md](CONTEXT.md)
+> - **Security Audit & CVE Remediation:** [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md)
+> - **Release History:** [CHANGELOG.md](CHANGELOG.md)
 
-> Custom seamless read/write rules (RE2 folder/key naming regex, file-type & extension checkbox filtering, User-Agent blocklist/allowlist, and CIDR blocking) and explicit Bucket Policy `Deny` enforcement for authenticated requests are documented in [CONTEXT.md](CONTEXT.md) and managed via the built-in Admin Console (`Custom R/W Rules`).
+## Fork Highlights & New Features
+
+1. **Security Hardening (`go1.26.12`, 0 Reachable CVEs):**
+   - Migrated toolchain to `go1.26.12` and patched all 12 vulnerable third-party Go modules identified by `govulncheck` (0 reachable vulnerabilities remaining).
+   - Removed the deprecated `github.com/minio/console` and `go-openapi/*` dependencies.
+2. **Built-in Hardened Admin Console (`internal/adminconsole`):**
+   - **Separate Console Authentication & 3-Tier RBAC:** Dedicated console accounts (`.minio.sys/config/console-users.json`) with `sudo`, `admin`, and `standard-user` roles (`sudo`-only console account management).
+   - **Modern Light UI & ES/EN i18n:** Sentence-case enterprise interface defaulting to Spanish (`es`) with an instant `ES` / `EN` switcher persisted in `localStorage`.
+   - **Cluster Telemetry & Logs:** Direct cached node/drive/capacity overview, active console sessions, activity audit log, and server logs.
+   - **Buckets, Files & Ghost-Folder Cleanup:** Full object browser with upload/download/delete, including `DeletePrefix` cleanup for empty directory markers.
+   - **IAM & Access Keys Management:** Manage MinIO S3 users (create, enable/disable, delete, attach IAM policies), root key visibility, and per-user service accounts.
+   - **Plain-Language Bucket Policy Explainer:** Consolidates multi-resource statements and translates `Condition` blocks (such as `aws:SourceIp`) into human-readable descriptions alongside inline Edit/Delete controls.
+3. **Custom Seamless Read/Write Rules (`internal/rwrules`) & Explicit `Deny` Fix:**
+   - Fixed upstream MinIO behavior where Bucket Policy `Deny` statements could be bypassed by authenticated IAM requests (`cmd/auth-handler.go`, `cmd/bucket-handlers.go`).
+   - Added `.minio.sys/config/rw-rules.json` rules enforced across all S3 paths (`PutObject`, `Multipart`, `CopyObject`, `PostPolicy`) and Admin Console operations, supporting:
+     - **RE2 Folder/Key Naming Regex** (`require` / `forbid`)
+     - **File-Type & Extension Checkboxes** (Images, Video, Audio, Documents, Archives — allowlist or blocklist)
+     - **User-Agent Filtering** (`forbid` / `require` with substring & glob matching)
+     - **Source IP / CIDR Blocking** and optional **Enforce on Root/Owner** toggle.
+
+## Building from Source
+
+Requires Go `1.26.12` (or `GOTOOLCHAIN=go1.26.12`) and `GOPROXY=https://proxy.golang.org,direct`:
+
+- **Linux / macOS:**
+  ```bash
+  ./buildscripts/build-fork.sh linux amd64 build
+  ```
+- **Windows (PowerShell):**
+  ```powershell
+  pwsh -File buildscripts/build-fork.ps1 -TargetOS linux -TargetArch amd64
+  ```
+
+Run the fork test suite before deploying:
+```bash
+go test -count=1 ./internal/rwrules/... ./internal/adminconsole/...
+go test -tags kqueue -run "TestFormatErasure|TestXLMeta|TestBucketPolicyExplicitDenyForAuthenticatedUsers" ./cmd
+```
+
+## Upgrading / Migrating from Official MinIO
+
+This fork preserves 100% compatibility with official MinIO disk formats (`format.json`, `xl.meta`), S3 APIs, and inter-node RPC protocols, enabling safe upgrades from `RELEASE.2025-07-23T15-54-02Z` and `RELEASE.2026-02-12T20-18-48Z`:
+
+1. **Back up the current binary** on every node before swapping:
+   ```bash
+   cp -a /usr/local/bin/minio /usr/local/bin/minio.bak.$(date +%Y%m%d%H%M%S)
+   ```
+2. **Coordinated Two-Phase Cluster Swap (Important):**
+   MinIO distributed bootstrap checks that all peer nodes run the exact same binary checksum (`cmd/bootstrap-peer-server.go`). On multi-node clusters, stage and swap `/usr/local/bin/minio` on **all** nodes first, then restart `systemctl restart minio` across all nodes together (automated by [buildscripts/deploy-node.sh](buildscripts/deploy-node.sh)).
+3. **Enable the Built-in Admin Console:**
+   In `/etc/default/minio` (or environment variables on all nodes), ensure:
+   ```bash
+   MINIO_BROWSER="on"
+   MINIO_OPTS="--console-address :9001"
+   # Optional initial bootstrap sudo credentials (logged on first start if omitted):
+   # MINIO_CONSOLE_SUDO_USER="sudo"
+   # MINIO_CONSOLE_SUDO_PASSWORD="YourStrongPassword"
+   ```
+4. **Rollback:** If any issue occurs, restore `/usr/local/bin/minio.bak.<timestamp>` on all nodes and restart `minio`.
+
+## CI/CD & Releases (GitHub & GitLab)
+
+- **GitHub (`.github/workflows/fork-release.yml`):** Automatically runs tests on pushes/PRs and builds/publishes `linux/amd64`, `linux/arm64`, and `windows/amd64` binaries with `.sha256` checksums whenever a `v*` tag is pushed.
+- **GitLab (`.gitlab-ci.yml`):** Runs `test` -> `build` -> `deploy` -> `release` -> `clean-up`. Environment-specific settings are kept out of the repository and configured via **GitLab CI/CD Variables**:
+  - `MINIO_NODES`: Space-separated list of target cluster hostnames/IPs (if unset, `deploy` is skipped safely).
+  - `SSH_PRIVATE_KEY`: Protected/masked SSH private key for `DEPLOY_USER` (defaults to `root`).
+  - `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY`: Optional proxy settings for isolated internal runners.
 
 > [!NOTE]
 > **THIS REPOSITORY IS NO LONGER MAINTAINED.**

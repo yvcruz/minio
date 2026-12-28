@@ -77,13 +77,13 @@ func TestDenyOverridesAllowAndCIDRMatch(t *testing.T) {
 		},
 		{
 			ID:          "deny-blocked-cidr",
-			Name:        "Deny 10.171.20.0/24",
+			Name:        "Deny 198.51.100.0/24",
 			Enabled:     true,
 			Effect:      EffectDeny,
 			Operations:  []Operation{OpRead, OpWrite, OpDelete, OpList},
 			Bucket:      "status",
 			Prefix:      "*",
-			SourceCIDRs: []string{"10.171.20.0/24"},
+			SourceCIDRs: []string{"198.51.100.0/24"},
 		},
 	}
 
@@ -91,7 +91,7 @@ func TestDenyOverridesAllowAndCIDRMatch(t *testing.T) {
 		Action:   "s3:GetObject",
 		Bucket:   "status",
 		Object:   "health.json",
-		SourceIP: "10.171.20.45:54321",
+		SourceIP: "198.51.100.45:54321",
 	})
 	if dec != DecisionDeny {
 		t.Fatalf("expected DecisionDeny for blocked CIDR, got %v", dec)
@@ -101,7 +101,7 @@ func TestDenyOverridesAllowAndCIDRMatch(t *testing.T) {
 		Action:   "s3:GetObject",
 		Bucket:   "status",
 		Object:   "health.json",
-		SourceIP: "172.28.117.33:12345",
+		SourceIP: "203.0.113.10:12345",
 	})
 	if dec != DecisionAllow {
 		t.Fatalf("expected DecisionAllow for non-blocked IP, got %v", dec)

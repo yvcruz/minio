@@ -20,7 +20,7 @@ Scanning against `go1.26` showed 41 reachable vulnerabilities fixed in **`go1.26
 - `crypto/tls` & `crypto/x509` — fixed in `go1.26.1`–`go1.26.10`.
 - `mime/multipart`, `html/template`, `encoding/xml`, `encoding/asn1`, `net/url`, `net/textproto`, `archive/tar` — fixed in `go1.26.1`–`go1.26.12`.
 
-**Action:** Once `go1.26` runtime compatibility is verified on CentOS Stream 8 (`s89`), upgrade toolchain and `go.mod` to **`go1.26.12+`**.
+**Action:** Once `go1.26` runtime compatibility is verified on CentOS Stream 8 (`el8`), upgrade toolchain and `go.mod` to **`go1.26.12+`**.
 
 ---
 

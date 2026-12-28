@@ -166,7 +166,7 @@ func TestExplainBucketPolicyWithConditionsAndDedup(t *testing.T) {
 				"Principal": {"AWS": ["*"]},
 				"Action": ["s3:*"],
 				"Resource": ["arn:aws:s3:::status", "arn:aws:s3:::status/*"],
-				"Condition": {"IpAddress": {"aws:SourceIp": ["10.171.20.0/24"]}}
+				"Condition": {"IpAddress": {"aws:SourceIp": ["198.51.100.0/24"]}}
 			}
 		]
 	}`
@@ -177,7 +177,7 @@ func TestExplainBucketPolicyWithConditionsAndDedup(t *testing.T) {
 	if len(rules) != 1 {
 		t.Fatalf("expected 1 consolidated rule, got %d", len(rules))
 	}
-	if !strings.Contains(rules[0].Summary, "10.171.20.0/24") {
+	if !strings.Contains(rules[0].Summary, "198.51.100.0/24") {
 		t.Fatalf("expected IP condition in summary, got %q", rules[0].Summary)
 	}
 	summary := SummarizeBucketPolicy("status", rules, nil)

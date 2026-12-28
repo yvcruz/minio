@@ -10,9 +10,9 @@
 - **Build Toolchain:** `go1.26.12` (`GOTOOLCHAIN=go1.26.12`, `go 1.26.0` in `go.mod`, verified on CentOS Stream 8 `el8`).
 - **Current Production Version:** `RELEASE.2025-07-23T15-54-02Z` (`commit-id=7ced9663e6a791fef9dc6be798ff24cda9c730ac`).
 - **Cluster Topology:**
-  - 4-node distributed cluster: `minio-0:9000` (`172.28.117.33`), `minio-1:9000` (`172.28.117.34`), `minio-2:9000` (`172.28.117.35`), `minio-3:9000` (`172.28.117.36`)
+  - 4-node distributed cluster: `minio-0:9000` .. `minio-3:9000`
   - Systemd unit: `/usr/lib/systemd/system/minio.service` (`ExecStart=/usr/local/bin/minio server $MINIO_OPTS $MINIO_VOLUMES`, `EnvironmentFile=/etc/default/minio`, `User=root`)
-  - CI/CD: `.gitlab-ci.yml` using dedicated `gitlab-runner` (Alpine Linux) tagged `minio-prod` inside `172.28.117.0/24` with proxy `http://172.28.117.128:3128` (`NO_PROXY` for `gitz17.uci.cu` and `172.28.117.0/24`), running `test` -> `build` -> `deploy` (two-phase coordinated cluster deploy + auto-rollback, required by MinIO peer binary checksum check) -> `clean-up`.
+  - CI/CD: Dual-platform support with `.github/workflows/fork-release.yml` (GitHub CI & Releases) and `.gitlab-ci.yml` (GitLab CI/CD parameterized via project variables `MINIO_NODES`, `SSH_PRIVATE_KEY`, optional `HTTP_PROXY`/`NO_PROXY`), running `test` -> `build` -> `deploy` (two-phase coordinated cluster deploy + auto-rollback, required by MinIO peer binary checksum check) -> `release` -> `clean-up`.
   - 4 drives per node (16 drives total), 1 Pool, Erasure stripe size 16, `EC:4`
   - Capacity & data footprint at fork creation: `18 TiB` total, `3.6 TiB` used (`23.6%`), `11` buckets, `3,230,881` objects, `4,636` versions, `226` delete markers.
 

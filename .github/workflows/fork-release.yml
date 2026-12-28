@@ -1,0 +1,73 @@
+name: Fork CI & Release
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - master
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+
+      - name: Run fork unit and storage/policy tests
+        env:
+          GOPROXY: https://proxy.golang.org,direct
+        run: |
+          go test -count=1 -v ./internal/rwrules/... ./internal/adminconsole/...
+          go test -tags kqueue -v -run "TestFormatErasure|TestXLMeta|TestBucketPolicyExplicitDenyForAuthenticatedUsers" ./cmd
+
+  release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+
+      - name: Build release binaries
+        env:
+          GOPROXY: https://proxy.golang.org,direct
+          CGO_ENABLED: '0'
+          MINIO_RELEASE: RELEASE
+        run: |
+          chmod +x buildscripts/build-fork.sh
+          ./buildscripts/build-fork.sh linux amd64 dist
+          ./buildscripts/build-fork.sh linux arm64 dist
+          ./buildscripts/build-fork.sh windows amd64 dist
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/minio-linux-amd64
+            dist/minio-linux-amd64.sha256
+            dist/minio-linux-arm64
+            dist/minio-linux-arm64.sha256
+            dist/minio-windows-amd64.exe
+            dist/minio-windows-amd64.exe.sha256

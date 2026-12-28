@@ -2,6 +2,15 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.5-yvcruz.1] - 2026-12-28
+
+### Added & Changed
+- **Dual-Platform Public/Private Release Readiness (GitHub & GitLab):**
+  - Sanitized all internal IP addresses and private hostnames across `.gitlab-ci.yml`, `README.md`, `CONTEXT.md`, `CHANGELOG.md`, `docs/SECURITY_AUDIT.md`, UI placeholders/templates, and unit tests (using RFC 5737 documentation CIDRs `198.51.100.0/24` and `203.0.113.10`).
+  - Parameterized `.gitlab-ci.yml` via GitLab CI/CD Variables (`MINIO_NODES`, `SSH_PRIVATE_KEY`, `DEPLOY_USER`, optional `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`) and added a `release` job on `$CI_COMMIT_TAG` using the GitLab Releases API.
+  - Added `.github/workflows/fork-release.yml` to run fork tests on push/PR and build/publish multi-platform release binaries (`linux/amd64`, `linux/arm64`, `windows/amd64` + SHA-256) on `v*` tags.
+  - Expanded `README.md` with full feature documentation, build instructions, official MinIO migration guide, and GitHub/GitLab release setup.
+
 ## [0.6.4-yvcruz.1] - 2026-12-28
 
 ### Fixed
@@ -36,7 +45,7 @@ All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in 
 ## [0.5.2-yvcruz.1] - 2026-12-28
 
 ### Improved
-- **Human-Readable Bucket Policy Conditions & Statement Management:** Updated `ExplainPolicyJSON` (`internal/adminconsole/policy_plain.go`) to consolidate multi-resource statements (1 row per `Statement` instead of duplicate lines) and translate `Condition` blocks (e.g., `IpAddress` / `aws:SourceIp` -> `"when source IP is in [10.171.20.0/24]"`) into clear human plain language instead of `[with conditions]`.
+- **Human-Readable Bucket Policy Conditions & Statement Management:** Updated `ExplainPolicyJSON` (`internal/adminconsole/policy_plain.go`) to consolidate multi-resource statements (1 row per `Statement` instead of duplicate lines) and translate `Condition` blocks (e.g., `IpAddress` / `aws:SourceIp` -> `"when source IP is in [198.51.100.0/24]"`) into clear human plain language instead of `[with conditions]`.
 - Replaced static Bucket Policy list in `Buckets & Files -> Bucket Policy` with an interactive statement table supporting inline **Edit** and **Delete** per statement, plus collapsible raw JSON.
 
 ## [0.5.1-yvcruz.1] - 2026-12-28
@@ -121,7 +130,7 @@ All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in 
 ## [0.1.0-yvcruz.5] - 2026-12-27
 
 ### Fixed
-- Configured corporate HTTP/HTTPS proxy (`http://172.28.117.128:3128`) and `NO_PROXY` (`localhost,127.0.0.1,gitz17.uci.cu,172.28.117.0/24`) in `.gitlab-ci.yml` so Go toolchain/module downloads from `proxy.golang.org` succeed from the internal runner network.
+- Configured HTTP/HTTPS proxy and `NO_PROXY` support via CI/CD variables in `.gitlab-ci.yml` so Go toolchain/module downloads from `proxy.golang.org` succeed from isolated runner networks.
 
 ## [0.1.0-yvcruz.4] - 2026-12-27
 
@@ -131,7 +140,7 @@ All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in 
 ## [0.1.0-yvcruz.3] - 2026-12-27
 
 ### Added
-- Added `.gitlab-ci.yml` pipeline with `test`, `build`, `deploy` (rolling node-by-node on `172.28.117.33..36` with `resource_group: minio-prod-cluster`), and `clean-up` (`when: always`) stages for a dedicated `minio-prod` GitLab Runner.
+- Added `.gitlab-ci.yml` pipeline with `test`, `build`, `deploy` (coordinated cluster deploy across configured `MINIO_NODES` with `resource_group: minio-prod-cluster`), and `clean-up` (`when: always`) stages for a dedicated GitLab Runner.
 - Added `buildscripts/build-fork.sh` for Linux/CI reproducible builds (`go1.24.8`, `CGO_ENABLED=0`, SHA-256 generation).
 - Added `buildscripts/deploy-node.sh` with SHA-256 verification, `--version` pre-flight check, timestamped binary backup, SELinux `restorecon`, `systemd` restart, health-check wait, and automatic rollback on failure.
 

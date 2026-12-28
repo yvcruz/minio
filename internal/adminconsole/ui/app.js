@@ -1065,7 +1065,7 @@
     $("rw-op").value = "read,write,delete,list";
     $("rw-prefix").value = "*";
     $("rw-principal-select").value = "*";
-    $("rw-cidrs").value = "10.171.20.0/24";
+    $("rw-cidrs").value = "198.51.100.0/24";
     $("rw-owner").checked = false;
     updateRWPreview();
   };

@@ -26,7 +26,7 @@ func TestBucketPolicyExplicitDenyForAuthenticatedUsers(t *testing.T) {
 				"Principal": {"AWS": ["*"]},
 				"Action": ["s3:*"],
 				"Resource": ["arn:aws:s3:::status", "arn:aws:s3:::status/*"],
-				"Condition": {"IpAddress": {"aws:SourceIp": ["10.171.20.0/24"]}}
+				"Condition": {"IpAddress": {"aws:SourceIp": ["198.51.100.0/24"]}}
 			},
 			{
 				"Sid": "DenyWrite_dd",
@@ -44,7 +44,7 @@ func TestBucketPolicyExplicitDenyForAuthenticatedUsers(t *testing.T) {
 	}
 
 	req := httptest.NewRequest("PUT", "http://127.0.0.1:9000/status/dd/test.txt", nil)
-	req.RemoteAddr = "172.28.117.33:50000"
+	req.RemoteAddr = "203.0.113.10:50000"
 	cred := auth.Credentials{AccessKey: "app-writer"}
 
 	args := policy.BucketPolicyArgs{
