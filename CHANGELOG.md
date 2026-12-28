@@ -2,6 +2,19 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.4.2-yvcruz.1] - 2026-12-28
+
+### Added & Fixed
+- Fixed `madmin.ServerProperties.Disks` and `getAggregatedBackgroundHealState` in `cmd/console-server.go`.
+- Added **All Active Access Keys** (`GET /api/v1/iam/keys`) in `MinIO Users & Keys`, listing the Root Access Key and all Service Accounts across all users (`globalIAMSys.ListAllAccessKeys`), with quick Root Service Account creation/revocation.
+- Added **Monitoring & Logs** tab (`GET /api/v1/monitoring`) displaying per-node CPU/Go memory/uptime/peer network status, buffered MinIO server logs (`globalConsoleSys`), and recent console sessions/activity.
+
+## [0.4.1-yvcruz.1] - 2026-12-28
+
+### Added
+- Extended `internal/adminconsole` Cluster Overview with per-node status, drive paths/usage, total capacity, object/version/delete-marker counts, and background healing state (`GET /api/v1/cluster/details`).
+- Added per-bucket inspector and Bucket Policy explorer inside Buckets & Files (`GET /api/v1/buckets/{bucket}/details`, `PUT/DELETE /api/v1/buckets/{bucket}/policy`) showing versioning, object lock, quota, Plain-Language Bucket Policy & matching Custom R/W Rules, inline Bucket Policy JSON editor, and one-click "Protect Current Folder (Deny Write)" integration.
+
 ## [0.4.0-yvcruz.1] - 2026-12-28
 
 ### Added & Fixed

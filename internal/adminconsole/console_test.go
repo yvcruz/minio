@@ -20,7 +20,15 @@ type mockBackend struct {
 func (m *mockBackend) ClusterSummary(context.Context) ClusterSummary {
 	return ClusterSummary{ForkVersion: "0.3.0-yvcruz.1", ObjectLayerOK: true, IAMInitialized: true}
 }
-func (m *mockBackend) SessionSecret() []byte { return []byte("01234567890123456789012345678901") }
+func (m *mockBackend) ClusterDetails(context.Context) ClusterDetails {
+	return ClusterDetails{Summary: m.ClusterSummary(context.Background())}
+}
+func (m *mockBackend) GetBucketDetail(_ context.Context, bucket string) (*BucketDetail, error) {
+	return &BucketDetail{Name: bucket, Versioning: "Off"}, nil
+}
+func (m *mockBackend) SetBucketPolicy(context.Context, string, string) error { return nil }
+func (m *mockBackend) DeleteBucketPolicy(context.Context, string) error      { return nil }
+func (m *mockBackend) SessionSecret() []byte                                 { return []byte("01234567890123456789012345678901") }
 func (m *mockBackend) LoadConsoleUsers(context.Context) (*ConsoleUsersStore, error) {
 	if m.store == nil {
 		return &ConsoleUsersStore{Version: 1}, nil
@@ -57,7 +65,13 @@ func (m *mockBackend) ListServiceAccounts(context.Context, string) ([]ServiceAcc
 func (m *mockBackend) CreateServiceAccount(context.Context, string, string, string) (*CreatedCredential, error) {
 	return &CreatedCredential{AccessKey: "ak", SecretKey: "sk"}, nil
 }
-func (m *mockBackend) DeleteServiceAccount(context.Context, string) error       { return nil }
+func (m *mockBackend) DeleteServiceAccount(context.Context, string) error { return nil }
+func (m *mockBackend) ListAllAccessKeys(context.Context) (*AllAccessKeysSummary, error) {
+	return &AllAccessKeysSummary{RootAccessKey: "minioadmin"}, nil
+}
+func (m *mockBackend) GetServerLogs(context.Context, int) ([]ServerLogEntry, error) {
+	return nil, nil
+}
 func (m *mockBackend) ListPolicies(context.Context) ([]PolicySummary, error)    { return nil, nil }
 func (m *mockBackend) SavePolicy(context.Context, string, string) error         { return nil }
 func (m *mockBackend) DeletePolicy(context.Context, string) error               { return nil }

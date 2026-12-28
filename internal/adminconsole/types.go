@@ -71,8 +71,98 @@ type ClusterSummary struct {
 
 // BucketSummary represents a bucket entry.
 type BucketSummary struct {
-	Name    string    `json:"name"`
-	Created time.Time `json:"created"`
+	Name         string    `json:"name"`
+	Created      time.Time `json:"created"`
+	ObjectsCount uint64    `json:"objectsCount"`
+	Size         uint64    `json:"size"`
+	Versioning   string    `json:"versioning,omitempty"`
+	HasPolicy    bool      `json:"hasPolicy"`
+}
+
+// DriveDetail represents a single physical drive on a cluster node.
+type DriveDetail struct {
+	Path       string `json:"path"`
+	State      string `json:"state"`
+	UsedSpace  uint64 `json:"usedSpace"`
+	TotalSpace uint64 `json:"totalSpace"`
+	PoolIndex  int    `json:"poolIndex"`
+	SetIndex   int    `json:"setIndex"`
+}
+
+// NodeDetail represents a MinIO peer node in the cluster.
+type NodeDetail struct {
+	Endpoint    string            `json:"endpoint"`
+	State       string            `json:"state"`
+	Version     string            `json:"version"`
+	Uptime      int64             `json:"uptime"`
+	IsLeader    bool              `json:"isLeader"`
+	NumCPU      int               `json:"numCpu"`
+	MemAlloc    uint64            `json:"memAlloc"`
+	Network     map[string]string `json:"network,omitempty"`
+	DrivesOK    int               `json:"drivesOk"`
+	DrivesTotal int               `json:"drivesTotal"`
+	Drives      []DriveDetail     `json:"drives"`
+}
+
+// AllAccessKeysSummary lists root, service-account, and STS keys.
+type AllAccessKeysSummary struct {
+	RootAccessKey   string                  `json:"rootAccessKey"`
+	ServiceAccounts []ServiceAccountSummary `json:"serviceAccounts"`
+}
+
+// ServerLogEntry represents a MinIO server log line.
+type ServerLogEntry struct {
+	Time    string `json:"time"`
+	Level   string `json:"level"`
+	Message string `json:"message"`
+}
+
+// ConsoleActivityEntry records console auth and administrative actions.
+type ConsoleActivityEntry struct {
+	Time     time.Time `json:"time"`
+	Username string    `json:"username"`
+	Role     Role      `json:"role"`
+	SourceIP string    `json:"sourceIp"`
+	Action   string    `json:"action"`
+	Detail   string    `json:"detail,omitempty"`
+}
+
+// MonitoringInfo holds cluster runtime telemetry, server logs, and console activity.
+type MonitoringInfo struct {
+	Goroutines      int                    `json:"goroutines"`
+	Nodes           []NodeDetail           `json:"nodes"`
+	ServerLogs      []ServerLogEntry       `json:"serverLogs"`
+	ConsoleActivity []ConsoleActivityEntry `json:"consoleActivity"`
+}
+
+// ClusterDetails holds full cluster, node, drive, and data usage info.
+type ClusterDetails struct {
+	Summary       ClusterSummary `json:"summary"`
+	TotalCapacity uint64         `json:"totalCapacity"`
+	UsedCapacity  uint64         `json:"usedCapacity"`
+	ObjectsCount  uint64         `json:"objectsCount"`
+	VersionsCount uint64         `json:"versionsCount"`
+	DeleteMarkers uint64         `json:"deleteMarkers"`
+	OnlineDrives  int            `json:"onlineDrives"`
+	OfflineDrives int            `json:"offlineDrives"`
+	HealingActive bool           `json:"healingActive"`
+	Nodes         []NodeDetail   `json:"nodes"`
+}
+
+// BucketDetail holds per-bucket usage, config, bucket policy, and matching R/W rules.
+type BucketDetail struct {
+	Name            string            `json:"name"`
+	Created         time.Time         `json:"created"`
+	Size            uint64            `json:"size"`
+	ObjectsCount    uint64            `json:"objectsCount"`
+	VersionsCount   uint64            `json:"versionsCount"`
+	DeleteMarkers   uint64            `json:"deleteMarkers"`
+	Versioning      string            `json:"versioning"`
+	ObjectLock      bool              `json:"objectLock"`
+	QuotaBytes      uint64            `json:"quotaBytes"`
+	PolicyJSON      string            `json:"policyJson"`
+	PlainRules      []PlainPolicyRule `json:"plainRules"`
+	MatchingRWRules []string          `json:"matchingRwRules"`
 }
 
 // ObjectEntry represents a folder prefix or object inside a bucket.
@@ -138,6 +228,7 @@ type PlainPolicyRule struct {
 // Backend abstracts MinIO internals so internal/adminconsole stays decoupled from cmd.
 type Backend interface {
 	ClusterSummary(ctx context.Context) ClusterSummary
+	ClusterDetails(ctx context.Context) ClusterDetails
 	SessionSecret() []byte
 
 	// Console users persistence (stored in .minio.sys cluster metadata).
@@ -146,6 +237,9 @@ type Backend interface {
 
 	// Buckets & Objects
 	ListBuckets(ctx context.Context) ([]BucketSummary, error)
+	GetBucketDetail(ctx context.Context, bucket string) (*BucketDetail, error)
+	SetBucketPolicy(ctx context.Context, bucket, policyJSON string) error
+	DeleteBucketPolicy(ctx context.Context, bucket string) error
 	CreateBucket(ctx context.Context, bucket string) error
 	DeleteBucket(ctx context.Context, bucket string) error
 	ListObjects(ctx context.Context, bucket, prefix string, maxKeys int) (*ListObjectsResult, error)
@@ -160,9 +254,12 @@ type Backend interface {
 	SetMinIOUserStatus(ctx context.Context, accessKey string, enabled bool) error
 	DeleteMinIOUser(ctx context.Context, accessKey string) error
 
+	ListAllAccessKeys(ctx context.Context) (*AllAccessKeysSummary, error)
 	ListServiceAccounts(ctx context.Context, parentUser string) ([]ServiceAccountSummary, error)
 	CreateServiceAccount(ctx context.Context, parentUser, name, description string) (*CreatedCredential, error)
 	DeleteServiceAccount(ctx context.Context, accessKey string) error
+
+	GetServerLogs(ctx context.Context, limit int) ([]ServerLogEntry, error)
 
 	ListPolicies(ctx context.Context) ([]PolicySummary, error)
 	SavePolicy(ctx context.Context, name, policyJSON string) error

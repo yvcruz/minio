@@ -82,6 +82,7 @@
       "iam-users": "MinIO Users & Access Keys",
       "policies": "Granular Policies (Plain & JSON)",
       "rwrules": "Custom Seamless R/W Rules",
+      "monitoring": "Monitoring, Sessions & Logs",
       "console-users": "Console Users & Roles (SUDO)",
       "account": "My Account"
     };
@@ -92,26 +93,52 @@
     if (tab === "iam-users") loadMinIOUsers();
     if (tab === "policies") loadPolicies();
     if (tab === "rwrules") loadRWRules();
+    if (tab === "monitoring") loadMonitoring();
     if (tab === "console-users") loadConsoleUsers();
+  }
+
+  function formatBytes(n) {
+    const num = Number(n || 0);
+    if (num < 1024) return `${num} B`;
+    const units = ["KiB", "MiB", "GiB", "TiB", "PiB"];
+    let val = num / 1024;
+    let idx = 0;
+    while (val >= 1024 && idx < units.length - 1) {
+      val /= 1024;
+      idx++;
+    }
+    return `${val.toFixed(2)} ${units[idx]}`;
   }
 
   async function loadOverview() {
     try {
-      const info = await api("/api/v1/cluster/info");
-      $("fork-version-badge").textContent = `v${info.forkVersion}`;
+      const det = await api("/api/v1/cluster/details");
+      const info = det.summary || {};
+      $("fork-version-badge").textContent = `v${info.forkVersion || ""}`;
       const cards = [
         ["Fork Version", info.forkVersion],
         ["Release Tag", info.releaseTag],
-        ["Commit ID", info.commitId.slice(0, 12)],
-        ["Go Runtime", info.goVersion],
+        ["Capacity Used", `${formatBytes(det.usedCapacity)} / ${formatBytes(det.totalCapacity)}`],
+        ["Drives", `${det.onlineDrives} online / ${det.offlineDrives} offline`],
+        ["Objects / Versions", `${det.objectsCount} / ${det.versionsCount} (del: ${det.deleteMarkers})`],
         ["Buckets", info.bucketCount],
-        ["Storage Layer", info.objectLayerOk ? "Online" : "Initializing"],
-        ["IAM Subsystem", info.iamInitialized ? "Initialized" : "Pending"],
-        ["Maintainer", info.forkOrigin]
+        ["Healing", det.healingActive ? "Active" : "Idle"],
+        ["Commit ID", (info.commitId || "").slice(0, 12)]
       ];
       $("cluster-cards").innerHTML = cards.map(([k, v]) =>
         `<div class="stat-card"><div class="stat-label">${escapeHTML(k)}</div><div class="stat-value">${escapeHTML(v)}</div></div>`
       ).join("");
+      $("nodes-tbody").innerHTML = (det.nodes || []).map((n) => `
+        <tr>
+          <td><strong>${escapeHTML(n.endpoint)}</strong></td>
+          <td><span class="badge ${n.state === "online" ? "standard-user" : "sudo"}">${escapeHTML(n.state)}</span></td>
+          <td class="small">${escapeHTML(n.version || "-")}</td>
+          <td>${n.drivesOk}/${n.drivesTotal} OK</td>
+          <td class="small">${(n.drives || []).map((d) =>
+            `${escapeHTML(d.path)} (${escapeHTML(d.state)}, ${formatBytes(d.usedSpace)}/${formatBytes(d.totalSpace)})`
+          ).join("<br>")}</td>
+        </tr>
+      `).join("");
     } catch (e) { showToast(e.message); }
   }
 
@@ -127,12 +154,39 @@
       $("buckets-tbody").innerHTML = (data.buckets || []).map((b) => `
         <tr>
           <td><button class="btn ghost small-btn open-bucket" data-bucket="${escapeHTML(b.name)}">${escapeHTML(b.name)}</button></td>
+          <td>${escapeHTML(b.objectsCount ?? 0)}</td>
+          <td>${formatBytes(b.size ?? 0)}</td>
+          <td>${escapeHTML(b.versioning || "Off")}</td>
+          <td><span class="badge ${b.hasPolicy ? "admin" : ""}">${b.hasPolicy ? "Active Policy" : "None"}</span></td>
           <td class="muted small">${escapeHTML(new Date(b.created).toLocaleString())}</td>
-          <td>${isAdmin ? `<button class="btn danger small-btn del-bucket" data-bucket="${escapeHTML(b.name)}">Delete</button>` : ""}</td>
+          <td class="actions">
+            <button class="btn small-btn open-bucket" data-bucket="${escapeHTML(b.name)}">Explore</button>
+            ${isAdmin ? `<button class="btn danger small-btn del-bucket" data-bucket="${escapeHTML(b.name)}">Delete</button>` : ""}
+          </td>
         </tr>
       `).join("");
       document.querySelectorAll(".open-bucket").forEach((el) => el.onclick = () => openBucket(el.dataset.bucket, ""));
       document.querySelectorAll(".del-bucket").forEach((el) => el.onclick = () => deleteBucket(el.dataset.bucket));
+    } catch (e) { showToast(e.message); }
+  }
+
+  async function loadBucketInspector(bucket) {
+    try {
+      const det = await api(`/api/v1/buckets/${encodeURIComponent(bucket)}/details`);
+      const badges = [
+        `Size: ${formatBytes(det.size)}`,
+        `Objects: ${det.objectsCount}`,
+        `Versioning: ${det.versioning}`,
+        det.objectLock ? "ObjectLock: On" : "ObjectLock: Off",
+        det.quotaBytes ? `Quota: ${formatBytes(det.quotaBytes)}` : "Quota: Unlimited"
+      ];
+      $("bucket-meta-badges").innerHTML = badges.map((b) => `<span class="badge">${escapeHTML(b)}</span>`).join("");
+      $("bpol-json").value = det.policyJson || "";
+      const bpolLines = (det.plainRules || []).map((r) => `<li><strong>[Bucket Policy]</strong> ${escapeHTML(r.summary)}</li>`);
+      const rwLines = (det.matchingRwRules || []).map((s) => `<li><strong>[Custom R/W Rule]</strong> ${escapeHTML(s)}</li>`);
+      $("bucket-plain-summary").innerHTML = (bpolLines.length || rwLines.length)
+        ? `<ul class="plain-list">${bpolLines.concat(rwLines).join("")}</ul>`
+        : `<span class="muted">No bucket policy or custom R/W rules active on this bucket.</span>`;
     } catch (e) { showToast(e.message); }
   }
 
@@ -142,6 +196,7 @@
     $("bucket-breadcrumb").textContent = `Buckets / ${bucket}${prefix ? " / " + prefix : ""}`;
     $("buckets-list-card").classList.add("hidden");
     $("objects-card").classList.remove("hidden");
+    loadBucketInspector(bucket);
     try {
       const data = await api(`/api/v1/buckets/${encodeURIComponent(bucket)}/objects?prefix=${encodeURIComponent(prefix)}`);
       $("objects-tbody").innerHTML = (data.entries || []).map((e) => `
@@ -183,7 +238,28 @@
 
   async function loadMinIOUsers() {
     try {
-      const data = await api("/api/v1/iam/users");
+      const [usersData, keysData] = await Promise.all([
+        api("/api/v1/iam/users"),
+        api("/api/v1/iam/keys")
+      ]);
+      state.rootAccessKey = keysData.rootAccessKey || "";
+      $("root-ak-badge").textContent = `Root Key: ${state.rootAccessKey || "-"}`;
+      $("all-keys-tbody").innerHTML = (keysData.serviceAccounts || []).map((c) => `
+        <tr>
+          <td><strong>${escapeHTML(c.accessKey)}</strong></td>
+          <td>${escapeHTML(c.parentUser || state.rootAccessKey || "-")}</td>
+          <td>${escapeHTML(c.name || "-")}</td>
+          <td>${escapeHTML(c.accountType || "service-account")}</td>
+          <td><button class="btn danger small-btn global-svc-del" data-ak="${escapeHTML(c.accessKey)}">Revoke</button></td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="muted">No service account keys found (only Root key active).</td></tr>`;
+      document.querySelectorAll(".global-svc-del").forEach((b) => b.onclick = async () => {
+        if (!confirm(`Revoke key ${b.dataset.ak}?`)) return;
+        await api(`/api/v1/iam/credentials/${encodeURIComponent(b.dataset.ak)}`, { method: "DELETE" });
+        loadMinIOUsers();
+      });
+
+      const data = usersData;
       $("iam-users-tbody").innerHTML = (data.users || []).map((u) => `
         <tr>
           <td><strong>${escapeHTML(u.accessKey)}</strong></td>
@@ -302,6 +378,38 @@
     } catch (e) { showToast(e.message); }
   }
 
+  async function loadMonitoring() {
+    try {
+      const mon = await api("/api/v1/monitoring");
+      $("mon-nodes-tbody").innerHTML = (mon.nodes || []).map((n) => `
+        <tr>
+          <td><strong>${escapeHTML(n.endpoint)}</strong></td>
+          <td>${n.isLeader ? "Leader" : "Peer"}</td>
+          <td>${escapeHTML(n.numCpu || "-")}</td>
+          <td>${formatBytes(n.memAlloc || 0)}</td>
+          <td>${escapeHTML(n.uptime || 0)}s</td>
+          <td class="small">${Object.entries(n.network || {}).map(([k, v]) => `${escapeHTML(k)}: ${escapeHTML(v)}`).join(", ") || "-"}</td>
+        </tr>
+      `).join("");
+      $("mon-activity-tbody").innerHTML = (mon.consoleActivity || []).map((a) => `
+        <tr>
+          <td class="small">${escapeHTML(new Date(a.time).toLocaleString())}</td>
+          <td>${escapeHTML(a.username)}</td>
+          <td><span class="badge ${escapeHTML(a.role)}">${escapeHTML(a.role)}</span></td>
+          <td class="small">${escapeHTML(a.sourceIp)}</td>
+          <td class="small">${escapeHTML(a.action)}${a.detail ? " — " + escapeHTML(a.detail) : ""}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="muted">No console activity recorded yet.</td></tr>`;
+      $("mon-logs-tbody").innerHTML = (mon.serverLogs || []).map((l) => `
+        <tr>
+          <td class="small">${escapeHTML(l.time || "")}</td>
+          <td>${escapeHTML(l.level || "")}</td>
+          <td class="small">${escapeHTML(l.message || "")}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="3" class="muted">No buffered server logs available.</td></tr>`;
+    } catch (e) { showToast(e.message); }
+  }
+
   async function loadConsoleUsers() {
     try {
       const data = await api("/api/v1/console/users");
@@ -360,6 +468,41 @@
   $("logout-btn").onclick = async () => {
     await api("/api/v1/auth/logout", { method: "POST" }).catch(() => {});
     setLoggedOut();
+  };
+
+  $("toggle-bpol-btn").onclick = () => {
+    $("bucket-policy-editor").classList.toggle("hidden");
+  };
+
+  $("save-bpol-btn").onclick = async () => {
+    try {
+      await api(`/api/v1/buckets/${encodeURIComponent(state.currentBucket)}/policy`, {
+        method: "PUT", json: { policyJson: $("bpol-json").value }
+      });
+      showToast("Bucket policy saved");
+      loadBucketInspector(state.currentBucket);
+    } catch (e) { showToast(e.message); }
+  };
+
+  $("del-bpol-btn").onclick = async () => {
+    if (!confirm(`Delete bucket policy for ${state.currentBucket}?`)) return;
+    try {
+      await api(`/api/v1/buckets/${encodeURIComponent(state.currentBucket)}/policy`, { method: "DELETE" });
+      showToast("Bucket policy deleted");
+      loadBucketInspector(state.currentBucket);
+    } catch (e) { showToast(e.message); }
+  };
+
+  $("protect-folder-btn").onclick = () => {
+    const pfx = state.currentPrefix ? `${state.currentPrefix}*` : "*";
+    $("rw-name").value = `Protect ${state.currentBucket}/${pfx}`;
+    $("rw-effect").value = "deny";
+    $("rw-op").value = "write,delete";
+    $("rw-bucket").value = state.currentBucket;
+    $("rw-prefix").value = pfx;
+    $("rw-principals").value = "*";
+    $("rw-owner").checked = true;
+    switchTab("rwrules");
   };
 
   $("create-bucket-btn").onclick = async () => {
@@ -464,6 +607,11 @@
       });
       showToast("Policy attached");
     } catch (e) { showToast(e.message); }
+  };
+
+  $("refresh-mon-btn").onclick = () => loadMonitoring();
+  $("root-svc-create-btn").onclick = () => {
+    if (state.rootAccessKey) loadServiceAccounts(state.rootAccessKey);
   };
 
   $("rw-save-btn").onclick = async () => {

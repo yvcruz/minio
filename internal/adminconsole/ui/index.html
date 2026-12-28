@@ -45,6 +45,7 @@
         <button class="nav-item role-admin" data-tab="iam-users">MinIO Users &amp; Keys</button>
         <button class="nav-item role-admin" data-tab="policies">Policies (Plain &amp; JSON)</button>
         <button class="nav-item role-admin" data-tab="rwrules">Custom R/W Rules</button>
+        <button class="nav-item role-admin" data-tab="monitoring">Monitoring &amp; Logs</button>
         <button class="nav-item role-sudo" data-tab="console-users">Console Users &amp; Roles</button>
         <button class="nav-item" data-tab="account">My Account</button>
       </nav>
@@ -62,6 +63,13 @@
 
       <section id="tab-overview" class="tab-panel">
         <div id="cluster-cards" class="cards-grid"></div>
+        <div class="card">
+          <h3>Cluster Nodes &amp; Drives</h3>
+          <table class="table">
+            <thead><tr><th>Node</th><th>State</th><th>Version</th><th>Drives</th><th>Drive Details</th></tr></thead>
+            <tbody id="nodes-tbody"></tbody>
+          </table>
+        </div>
       </section>
 
       <section id="tab-buckets" class="tab-panel hidden">
@@ -74,12 +82,29 @@
         </div>
         <div id="buckets-list-card" class="card">
           <table class="table">
-            <thead><tr><th>Bucket</th><th>Created</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Bucket</th><th>Objects</th><th>Size</th><th>Versioning</th><th>Bucket Policy</th><th>Created</th><th>Actions</th></tr></thead>
             <tbody id="buckets-tbody"></tbody>
           </table>
         </div>
         <div id="objects-card" class="card hidden">
-          <div class="toolbar">
+          <div class="subcard" id="bucket-inspector">
+            <div class="toolbar">
+              <div id="bucket-meta-badges" class="actions"></div>
+              <div class="actions role-admin">
+                <button id="protect-folder-btn" class="btn small-btn">Protect Current Folder (Deny Write)</button>
+                <button id="toggle-bpol-btn" class="btn ghost small-btn">Bucket Policy Editor</button>
+              </div>
+            </div>
+            <div id="bucket-plain-summary" class="small"></div>
+            <div id="bucket-policy-editor" class="hidden top-gap">
+              <textarea id="bpol-json" rows="9" spellcheck="false" placeholder="Bucket Policy JSON"></textarea>
+              <div class="actions top-gap">
+                <button id="save-bpol-btn" class="btn primary small-btn">Save Bucket Policy</button>
+                <button id="del-bpol-btn" class="btn danger small-btn">Delete Bucket Policy</button>
+              </div>
+            </div>
+          </div>
+          <div class="toolbar top-gap">
             <div class="actions">
               <button id="obj-back-btn" class="btn ghost">Back</button>
               <input id="new-folder-name" type="text" placeholder="folder-name">
@@ -105,6 +130,19 @@
             <input id="iam-new-sk" type="password" placeholder="Secret Key (min 8 chars)">
             <button id="iam-create-btn" class="btn primary">Create User</button>
           </div>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <h3>All Active Access Keys (Root &amp; Service Accounts)</h3>
+            <div class="actions">
+              <span id="root-ak-badge" class="badge admin"></span>
+              <button id="root-svc-create-btn" class="btn small-btn">New Root Access Key</button>
+            </div>
+          </div>
+          <table class="table">
+            <thead><tr><th>Access Key</th><th>Parent User</th><th>Name</th><th>Type</th><th>Actions</th></tr></thead>
+            <tbody id="all-keys-tbody"></tbody>
+          </table>
         </div>
         <div class="card">
           <h3>MinIO Users</h3>
@@ -214,6 +252,35 @@
             <thead><tr><th>Name</th><th>Plain-Language Rule</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody id="rw-tbody"></tbody>
           </table>
+        </div>
+      </section>
+
+      <section id="tab-monitoring" class="tab-panel hidden">
+        <div class="card">
+          <div class="toolbar">
+            <h3>Cluster Node Runtime &amp; Network</h3>
+            <button id="refresh-mon-btn" class="btn small-btn">Refresh</button>
+          </div>
+          <table class="table">
+            <thead><tr><th>Node</th><th>Leader</th><th>CPUs</th><th>Go Mem</th><th>Uptime</th><th>Peer Network</th></tr></thead>
+            <tbody id="mon-nodes-tbody"></tbody>
+          </table>
+        </div>
+        <div class="split-grid">
+          <div class="card">
+            <h3>Console Activity &amp; Sessions</h3>
+            <table class="table">
+              <thead><tr><th>Time</th><th>User</th><th>Role</th><th>IP</th><th>Action</th></tr></thead>
+              <tbody id="mon-activity-tbody"></tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h3>Server Logs</h3>
+            <table class="table">
+              <thead><tr><th>Time</th><th>Level</th><th>Message</th></tr></thead>
+              <tbody id="mon-logs-tbody"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 

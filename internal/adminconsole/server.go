@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -25,10 +26,12 @@ var uiFS embed.FS
 
 // Server serves the custom MinIO Admin Console API and light-theme web UI.
 type Server struct {
-	backend Backend
-	tlsOn   bool
-	limiter *loginLimiter
-	mu      sync.Mutex // serializes console user store updates
+	backend  Backend
+	tlsOn    bool
+	limiter  *loginLimiter
+	mu       sync.Mutex // serializes console user store updates
+	actMu    sync.Mutex
+	activity []ConsoleActivityEntry
 }
 
 // NewServer creates a new custom admin console handler.
@@ -52,11 +55,15 @@ func (s *Server) Handler() http.Handler {
 
 	// Cluster overview
 	mux.HandleFunc("GET /api/v1/cluster/info", s.withAuth(RoleStandard, s.handleClusterInfo))
+	mux.HandleFunc("GET /api/v1/cluster/details", s.withAuth(RoleStandard, s.handleClusterDetails))
 
 	// Buckets & Objects
 	mux.HandleFunc("GET /api/v1/buckets", s.withAuth(RoleStandard, s.handleListBuckets))
 	mux.HandleFunc("POST /api/v1/buckets", s.withAuth(RoleAdmin, s.handleCreateBucket))
 	mux.HandleFunc("DELETE /api/v1/buckets/{bucket}", s.withAuth(RoleAdmin, s.handleDeleteBucket))
+	mux.HandleFunc("GET /api/v1/buckets/{bucket}/details", s.withAuth(RoleStandard, s.handleBucketDetails))
+	mux.HandleFunc("PUT /api/v1/buckets/{bucket}/policy", s.withAuth(RoleAdmin, s.handleSetBucketPolicy))
+	mux.HandleFunc("DELETE /api/v1/buckets/{bucket}/policy", s.withAuth(RoleAdmin, s.handleDeleteBucketPolicy))
 
 	mux.HandleFunc("GET /api/v1/buckets/{bucket}/objects", s.withAuth(RoleStandard, s.handleListObjects))
 	mux.HandleFunc("POST /api/v1/buckets/{bucket}/folder", s.withAuth(RoleStandard, s.handleCreateFolder))
@@ -73,6 +80,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/iam/users/{accessKey}/credentials", s.withAuth(RoleAdmin, s.handleListServiceAccounts))
 	mux.HandleFunc("POST /api/v1/iam/users/{accessKey}/credentials", s.withAuth(RoleAdmin, s.handleCreateServiceAccount))
 	mux.HandleFunc("DELETE /api/v1/iam/credentials/{accessKey}", s.withAuth(RoleAdmin, s.handleDeleteServiceAccount))
+	mux.HandleFunc("GET /api/v1/iam/keys", s.withAuth(RoleAdmin, s.handleListAllAccessKeys))
+	mux.HandleFunc("GET /api/v1/monitoring", s.withAuth(RoleAdmin, s.handleMonitoring))
 
 	mux.HandleFunc("GET /api/v1/iam/policies", s.withAuth(RoleAdmin, s.handleListPolicies))
 	mux.HandleFunc("POST /api/v1/iam/policies", s.withAuth(RoleAdmin, s.handleSavePolicy))
@@ -268,10 +277,27 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	})
 
 	matched.PasswordHash = ""
+	s.recordActivity(matched.Username, matched.Role, r.RemoteAddr, "login", "Console login succeeded")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user":      matched,
 		"csrfToken": csrf,
 	})
+}
+
+func (s *Server) recordActivity(username string, role Role, remoteAddr, action, detail string) {
+	s.actMu.Lock()
+	defer s.actMu.Unlock()
+	s.activity = append([]ConsoleActivityEntry{{
+		Time:     time.Now().UTC(),
+		Username: username,
+		Role:     role,
+		SourceIP: remoteAddr,
+		Action:   action,
+		Detail:   detail,
+	}}, s.activity...)
+	if len(s.activity) > 100 {
+		s.activity = s.activity[:100]
+	}
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
@@ -339,6 +365,49 @@ func (s *Server) handleChangeOwnPassword(w http.ResponseWriter, r *http.Request,
 
 func (s *Server) handleClusterInfo(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
 	writeJSON(w, http.StatusOK, s.backend.ClusterSummary(r.Context()))
+}
+
+func (s *Server) handleClusterDetails(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+	writeJSON(w, http.StatusOK, s.backend.ClusterDetails(r.Context()))
+}
+
+func (s *Server) handleBucketDetails(w http.ResponseWriter, r *http.Request, _ *sessionClaims, user *ConsoleUser) {
+	bucket := r.PathValue("bucket")
+	if !bucketAllowed(user, bucket) {
+		writeJSONError(w, http.StatusForbidden, "bucket access denied")
+		return
+	}
+	det, err := s.backend.GetBucketDetail(r.Context(), bucket)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, det)
+}
+
+func (s *Server) handleSetBucketPolicy(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+	bucket := r.PathValue("bucket")
+	var req struct {
+		PolicyJSON string `json:"policyJson"`
+	}
+	if err := decodeJSON(r, &req); err != nil || strings.TrimSpace(req.PolicyJSON) == "" {
+		writeJSONError(w, http.StatusBadRequest, "policyJson is required")
+		return
+	}
+	if err := s.backend.SetBucketPolicy(r.Context(), bucket, req.PolicyJSON); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleDeleteBucketPolicy(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+	bucket := r.PathValue("bucket")
+	if err := s.backend.DeleteBucketPolicy(r.Context(), bucket); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func bucketAllowed(user *ConsoleUser, bucket string) bool {
@@ -589,6 +658,29 @@ func (s *Server) handleDeleteServiceAccount(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleListAllAccessKeys(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+	res, err := s.backend.ListAllAccessKeys(r.Context())
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleMonitoring(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+	det := s.backend.ClusterDetails(r.Context())
+	logs, _ := s.backend.GetServerLogs(r.Context(), 50)
+	s.actMu.Lock()
+	act := append([]ConsoleActivityEntry(nil), s.activity...)
+	s.actMu.Unlock()
+	writeJSON(w, http.StatusOK, MonitoringInfo{
+		Goroutines:      runtime.NumGoroutine(),
+		Nodes:           det.Nodes,
+		ServerLogs:      logs,
+		ConsoleActivity: act,
+	})
 }
 
 func (s *Server) handleListPolicies(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {

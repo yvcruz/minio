@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/minio/madmin-go/v3"
+	"github.com/minio/madmin-go/v3/logger/log"
 	"github.com/minio/minio/internal/adminconsole"
 	"github.com/minio/minio/internal/hash"
 	"github.com/minio/minio/internal/rwrules"
@@ -123,6 +124,60 @@ func (b *minioConsoleBackend) ClusterSummary(ctx context.Context) adminconsole.C
 	}
 }
 
+func (b *minioConsoleBackend) ClusterDetails(ctx context.Context) adminconsole.ClusterDetails {
+	det := adminconsole.ClusterDetails{
+		Summary: b.ClusterSummary(ctx),
+	}
+	objAPI := newObjectLayerFn()
+	if objAPI == nil {
+		return det
+	}
+
+	info := getServerInfo(ctx, true, false, nil)
+	for _, srv := range info.Servers {
+		node := adminconsole.NodeDetail{
+			Endpoint: srv.Endpoint,
+			State:    srv.State,
+			Version:  srv.Version,
+			Uptime:   srv.Uptime,
+			IsLeader: srv.IsLeader,
+			NumCPU:   srv.NumCPU,
+			MemAlloc: srv.MemStats.Alloc,
+			Network:  srv.Network,
+		}
+		for _, d := range srv.Disks {
+			node.DrivesTotal++
+			if d.State == "ok" {
+				node.DrivesOK++
+				det.OnlineDrives++
+			} else {
+				det.OfflineDrives++
+			}
+			det.TotalCapacity += d.TotalSpace
+			det.UsedCapacity += d.UsedSpace
+			node.Drives = append(node.Drives, adminconsole.DriveDetail{
+				Path:       d.DrivePath,
+				State:      d.State,
+				UsedSpace:  d.UsedSpace,
+				TotalSpace: d.TotalSpace,
+				PoolIndex:  d.PoolIndex,
+				SetIndex:   d.SetIndex,
+			})
+		}
+		det.Nodes = append(det.Nodes, node)
+	}
+
+	if usage, err := loadDataUsageFromBackend(ctx, objAPI); err == nil {
+		det.ObjectsCount = usage.ObjectsTotalCount
+		det.VersionsCount = usage.VersionsTotalCount
+		det.DeleteMarkers = usage.DeleteMarkersTotalCount
+	}
+	if healing, err := getAggregatedBackgroundHealState(ctx, nil); err == nil && len(healing.HealDisks) > 0 {
+		det.HealingActive = true
+	}
+	return det
+}
+
 func (b *minioConsoleBackend) LoadConsoleUsers(ctx context.Context) (*adminconsole.ConsoleUsersStore, error) {
 	objAPI := newObjectLayerFn()
 	if objAPI == nil {
@@ -163,11 +218,100 @@ func (b *minioConsoleBackend) ListBuckets(ctx context.Context) ([]adminconsole.B
 	if err != nil {
 		return nil, err
 	}
+	usage, _ := loadDataUsageFromBackend(ctx, objAPI)
 	out := make([]adminconsole.BucketSummary, 0, len(buckets))
-	for _, b := range buckets {
-		out = append(out, adminconsole.BucketSummary{Name: b.Name, Created: b.Created})
+	for _, bkt := range buckets {
+		item := adminconsole.BucketSummary{
+			Name:       bkt.Name,
+			Created:    bkt.Created,
+			Versioning: "Off",
+		}
+		if bu, ok := usage.BucketsUsage[bkt.Name]; ok {
+			item.ObjectsCount = bu.ObjectsCount
+			item.Size = bu.Size
+		}
+		if globalBucketMetadataSys != nil {
+			if vc, _, err := globalBucketMetadataSys.GetVersioningConfig(bkt.Name); err == nil && vc != nil && vc.Status != "" {
+				item.Versioning = string(vc.Status)
+			}
+			if bp, _, err := globalBucketMetadataSys.GetPolicyConfig(bkt.Name); err == nil && bp != nil && !bp.IsEmpty() {
+				item.HasPolicy = true
+			}
+		}
+		out = append(out, item)
 	}
 	return out, nil
+}
+
+func (b *minioConsoleBackend) GetBucketDetail(ctx context.Context, bucket string) (*adminconsole.BucketDetail, error) {
+	objAPI := newObjectLayerFn()
+	if objAPI == nil {
+		return nil, errServerNotInitialized
+	}
+	info, err := objAPI.GetBucketInfo(ctx, bucket, BucketOptions{})
+	if err != nil {
+		return nil, err
+	}
+	det := &adminconsole.BucketDetail{
+		Name:       info.Name,
+		Created:    info.Created,
+		Versioning: "Off",
+	}
+	if usage, err := loadDataUsageFromBackend(ctx, objAPI); err == nil {
+		if bu, ok := usage.BucketsUsage[bucket]; ok {
+			det.Size = bu.Size
+			det.ObjectsCount = bu.ObjectsCount
+			det.VersionsCount = bu.VersionsCount
+			det.DeleteMarkers = bu.DeleteMarkersCount
+		}
+	}
+	if globalBucketMetadataSys != nil {
+		if vc, _, err := globalBucketMetadataSys.GetVersioningConfig(bucket); err == nil && vc != nil && vc.Status != "" {
+			det.Versioning = string(vc.Status)
+		}
+		if ol, _, err := globalBucketMetadataSys.GetObjectLockConfig(bucket); err == nil && ol != nil {
+			det.ObjectLock = true
+		}
+		if q, _, err := globalBucketMetadataSys.GetQuotaConfig(ctx, bucket); err == nil && q != nil {
+			det.QuotaBytes = q.Quota
+		}
+		if bp, _, err := globalBucketMetadataSys.GetPolicyConfig(bucket); err == nil && bp != nil && !bp.IsEmpty() {
+			if raw, err := json.MarshalIndent(bp, "", "  "); err == nil {
+				det.PolicyJSON = string(raw)
+				det.PlainRules, _ = adminconsole.ExplainPolicyJSON(det.PolicyJSON)
+			}
+		}
+	}
+	for _, rl := range globalRWRules.getRules(ctx) {
+		if rl.Enabled && (rl.Bucket == "" || rl.Bucket == "*" || rl.Bucket == bucket) {
+			det.MatchingRWRules = append(det.MatchingRWRules, rl.PlainSummary())
+		}
+	}
+	return det, nil
+}
+
+func (b *minioConsoleBackend) SetBucketPolicy(ctx context.Context, bucket, policyJSON string) error {
+	if globalBucketMetadataSys == nil {
+		return errServerNotInitialized
+	}
+	bp, err := policy.ParseBucketPolicyConfig(strings.NewReader(policyJSON), bucket)
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(bp)
+	if err != nil {
+		return err
+	}
+	_, err = globalBucketMetadataSys.Update(ctx, bucket, bucketPolicyConfig, data)
+	return err
+}
+
+func (b *minioConsoleBackend) DeleteBucketPolicy(ctx context.Context, bucket string) error {
+	if globalBucketMetadataSys == nil {
+		return errServerNotInitialized
+	}
+	_, err := globalBucketMetadataSys.Delete(ctx, bucket, bucketPolicyConfig)
+	return err
 }
 
 func (b *minioConsoleBackend) CreateBucket(ctx context.Context, bucket string) error {
@@ -382,6 +526,72 @@ func (b *minioConsoleBackend) DeleteServiceAccount(ctx context.Context, accessKe
 		return errors.New("IAM subsystem not initialized")
 	}
 	return globalIAMSys.DeleteServiceAccount(ctx, accessKey, true)
+}
+
+func (b *minioConsoleBackend) ListAllAccessKeys(ctx context.Context) (*adminconsole.AllAccessKeysSummary, error) {
+	if globalIAMSys == nil || !globalIAMSys.Initialized() {
+		return nil, errors.New("IAM subsystem not initialized")
+	}
+	creds, err := globalIAMSys.ListAllAccessKeys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := &adminconsole.AllAccessKeysSummary{
+		RootAccessKey: globalActiveCred.AccessKey,
+	}
+	for _, c := range creds {
+		item := adminconsole.ServiceAccountSummary{
+			AccessKey:   c.AccessKey,
+			ParentUser:  c.ParentUser,
+			Name:        c.Name,
+			Description: c.Description,
+			AccountType: "service-account",
+		}
+		if !c.Expiration.IsZero() {
+			exp := c.Expiration
+			item.Expiration = &exp
+		}
+		out.ServiceAccounts = append(out.ServiceAccounts, item)
+	}
+	return out, nil
+}
+
+func (b *minioConsoleBackend) GetServerLogs(ctx context.Context, limit int) ([]adminconsole.ServerLogEntry, error) {
+	if globalConsoleSys == nil {
+		return nil, nil
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	subCtx, cancel := context.WithTimeout(ctx, 150*time.Millisecond)
+	defer cancel()
+	logCh := make(chan log.Info, limit+16)
+	if err := globalConsoleSys.Subscribe(logCh, subCtx.Done(), "", limit, madmin.LogMaskAll, nil); err != nil {
+		return nil, err
+	}
+	entries := make([]adminconsole.ServerLogEntry, 0, limit)
+	for {
+		select {
+		case li, ok := <-logCh:
+			if !ok {
+				return entries, nil
+			}
+			msg := li.Message
+			if msg == "" {
+				msg = li.Entry.Message
+			}
+			entries = append(entries, adminconsole.ServerLogEntry{
+				Time:    li.Time.Format(time.RFC3339),
+				Level:   string(li.Level),
+				Message: msg,
+			})
+			if len(entries) >= limit {
+				return entries, nil
+			}
+		case <-subCtx.Done():
+			return entries, nil
+		}
+	}
 }
 
 func (b *minioConsoleBackend) ListPolicies(ctx context.Context) ([]adminconsole.PolicySummary, error) {
