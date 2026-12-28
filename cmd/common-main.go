@@ -39,14 +39,9 @@ import (
 
 	"github.com/dustin/go-humanize"
 	fcolor "github.com/fatih/color"
-	"github.com/go-openapi/loads"
 	"github.com/inconshreveable/mousetrap"
 	dns2 "github.com/miekg/dns"
 	"github.com/minio/cli"
-	consoleapi "github.com/minio/console/api"
-	"github.com/minio/console/api/operations"
-	consoleoauth2 "github.com/minio/console/pkg/auth/idp/oauth2"
-	consoleCerts "github.com/minio/console/pkg/certs"
 	"github.com/minio/kms-go/kes"
 	"github.com/minio/madmin-go/v3"
 	"github.com/minio/minio-go/v7"
@@ -201,97 +196,6 @@ func minioConfigToConsoleFeatures() {
 	}
 
 	globalSubnetConfig.ApplyEnv()
-}
-
-func buildOpenIDConsoleConfig() consoleoauth2.OpenIDPCfg {
-	pcfgs := globalIAMSys.OpenIDConfig.ProviderCfgs
-	m := make(map[string]consoleoauth2.ProviderConfig, len(pcfgs))
-	for name, cfg := range pcfgs {
-		callback := getConsoleEndpoints()[0] + "/oauth_callback"
-		if cfg.RedirectURI != "" {
-			callback = cfg.RedirectURI
-		}
-		m[name] = consoleoauth2.ProviderConfig{
-			URL:                     cfg.URL.String(),
-			DisplayName:             cfg.DisplayName,
-			ClientID:                cfg.ClientID,
-			ClientSecret:            cfg.ClientSecret,
-			HMACSalt:                globalDeploymentID(),
-			HMACPassphrase:          cfg.ClientID,
-			Scopes:                  strings.Join(cfg.DiscoveryDoc.ScopesSupported, ","),
-			Userinfo:                cfg.ClaimUserinfo,
-			RedirectCallbackDynamic: cfg.RedirectURIDynamic,
-			RedirectCallback:        callback,
-			EndSessionEndpoint:      cfg.DiscoveryDoc.EndSessionEndpoint,
-			RoleArn:                 cfg.GetRoleArn(),
-		}
-	}
-	return m
-}
-
-func initConsoleServer() (*consoleapi.Server, error) {
-	// unset all console_ environment variables.
-	for _, cenv := range env.List(consolePrefix) {
-		os.Unsetenv(cenv)
-	}
-
-	// enable all console environment variables
-	minioConfigToConsoleFeatures()
-
-	// set certs dir to minio directory
-	consoleCerts.GlobalCertsDir = &consoleCerts.ConfigDir{
-		Path: globalCertsDir.Get(),
-	}
-	consoleCerts.GlobalCertsCADir = &consoleCerts.ConfigDir{
-		Path: globalCertsCADir.Get(),
-	}
-
-	// set certs before other console initialization
-	consoleapi.GlobalRootCAs, consoleapi.GlobalPublicCerts, consoleapi.GlobalTLSCertsManager = globalRootCAs, globalPublicCerts, globalTLSCerts
-
-	swaggerSpec, err := loads.Embedded(consoleapi.SwaggerJSON, consoleapi.FlatSwaggerJSON)
-	if err != nil {
-		return nil, err
-	}
-
-	api := operations.NewConsoleAPI(swaggerSpec)
-
-	if !serverDebugLog {
-		// Disable console logging if server debug log is not enabled
-		noLog := func(string, ...any) {}
-
-		consoleapi.LogInfo = noLog
-		consoleapi.LogError = noLog
-		api.Logger = noLog
-	}
-
-	// Pass in console application config. This needs to happen before the
-	// ConfigureAPI() call.
-	consoleapi.GlobalMinIOConfig = consoleapi.MinIOConfig{
-		OpenIDProviders: buildOpenIDConsoleConfig(),
-	}
-
-	server := consoleapi.NewServer(api)
-	// register all APIs
-	server.ConfigureAPI()
-
-	consolePort, _ := strconv.Atoi(globalMinioConsolePort)
-
-	server.Host = globalMinioConsoleHost
-	server.Port = consolePort
-	consoleapi.Port = globalMinioConsolePort
-	consoleapi.Hostname = globalMinioConsoleHost
-
-	if globalIsTLS {
-		// If TLS certificates are provided enforce the HTTPS.
-		server.EnabledListeners = []string{"https"}
-		server.TLSPort = consolePort
-		// Need to store tls-port, tls-host un config variables so secure.middleware can read from there
-		consoleapi.TLSPort = globalMinioConsolePort
-		consoleapi.Hostname = globalMinioConsoleHost
-	}
-
-	return server, nil
 }
 
 // Check for updates and print a notification message

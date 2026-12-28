@@ -56,5 +56,5 @@ Scanning against `go1.26` showed 41 reachable vulnerabilities fixed in **`go1.26
 ## 5. Recommended Remediation Order
 
 1. **Phase A (Dependency & Toolchain Patching — Completed in `0.2.0-yvcruz.1`):** Upgraded `go.mod` to `go 1.26.0` / `toolchain go1.26.12` and patched all 12 vulnerable modules + `github.com/go-openapi/swag/yamlutils@v0.27.1`; `govulncheck` verified **0 reachable vulnerabilities**.
-2. **Phase B (Console Removal & Custom Admin UI):** Eliminate `github.com/minio/console` and its transitive surface; implement hardened RBAC/CSRF/CSP/TLS admin endpoints.
+2. **Phase B (Console Removal & Custom Admin UI — Completed in `0.3.0-yvcruz.1`):** Removed `github.com/minio/console` and `go-openapi/*`; replaced with `internal/adminconsole` featuring separate console credentials, `sudo`/`admin`/`standard-user` RBAC, `HttpOnly`/`SameSite=Strict` HMAC sessions, CSRF tokens, login throttling, and strict CSP headers.
 3. **Phase C (Seamless Read/Write Rules):** Add policy/rule hooks with strict input validation, zero trust on headers, and no regressions to S3 or peer RPC protocols.

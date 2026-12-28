@@ -2,6 +2,15 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.3.0-yvcruz.1] - 2026-12-28
+
+### Added & Changed
+- Removed `github.com/minio/console` and `github.com/go-openapi/*` dependencies from `go.mod` and `cmd/` (`api-router.go`, `common-main.go`, `globals.go`).
+- Added custom hardened `internal/adminconsole` package and `cmd/console-server.go` adapter with:
+  - Separate console authentication store (`.minio.sys/config/console-users.json`, bcrypt + HMAC-SHA256 `HttpOnly`/`SameSite=Strict` cookies + CSRF protection + login rate-limiting).
+  - Three-tier role hierarchy (`sudo` > `admin` > `standard-user`), restricting console user/role management exclusively to `sudo`.
+  - Clean light-theme embedded web UI (`internal/adminconsole/ui/*`) with Cluster Overview, Buckets/Folders/Subfolders/Files browser, MinIO S3 Users & Service Account Access Keys, and Dual-Mode Granular Policy Editor (Plain-Language reader/builder + Traditional IAM JSON).
+
 ## [0.2.0-yvcruz.1] - 2026-12-28
 
 ### Security & Runtime

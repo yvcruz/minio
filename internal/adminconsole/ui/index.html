@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MinIO Admin Console — yvcruz</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="login-view" class="login-wrap hidden">
+    <div class="login-card">
+      <div class="brand-row">
+        <div class="brand-dot"></div>
+        <div>
+          <h1>MinIO Admin Console</h1>
+          <p class="muted">Custom Hardened Edition &middot; yvcruz@gitz17.uci.cu</p>
+        </div>
+      </div>
+      <form id="login-form" class="stack">
+        <label>Console Username
+          <input id="login-user" type="text" autocomplete="username" required>
+        </label>
+        <label>Console Password
+          <input id="login-pass" type="password" autocomplete="current-password" required>
+        </label>
+        <div id="login-error" class="alert error hidden"></div>
+        <button type="submit" class="btn primary">Sign in</button>
+      </form>
+      <p class="hint">Console credentials are separate from MinIO S3 root/IAM access keys.</p>
+    </div>
+  </div>
+
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-dot"></div>
+        <div>
+          <strong>MinIO Console</strong>
+          <div id="fork-version-badge" class="muted small"></div>
+        </div>
+      </div>
+      <nav class="nav">
+        <button class="nav-item active" data-tab="overview">Cluster Overview</button>
+        <button class="nav-item" data-tab="buckets">Buckets &amp; Files</button>
+        <button class="nav-item role-admin" data-tab="iam-users">MinIO Users &amp; Keys</button>
+        <button class="nav-item role-admin" data-tab="policies">Policies (Plain &amp; JSON)</button>
+        <button class="nav-item role-sudo" data-tab="console-users">Console Users &amp; Roles</button>
+        <button class="nav-item" data-tab="account">My Account</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div id="current-user-info" class="small"></div>
+        <button id="logout-btn" class="btn ghost small-btn">Sign out</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h2 id="page-title">Cluster Overview</h2>
+        <div id="toast" class="toast hidden"></div>
+      </header>
+
+      <section id="tab-overview" class="tab-panel">
+        <div id="cluster-cards" class="cards-grid"></div>
+      </section>
+
+      <section id="tab-buckets" class="tab-panel hidden">
+        <div class="toolbar">
+          <div id="bucket-breadcrumb" class="breadcrumb">Buckets</div>
+          <div class="actions role-admin">
+            <input id="new-bucket-name" type="text" placeholder="new-bucket-name">
+            <button id="create-bucket-btn" class="btn primary">Create Bucket</button>
+          </div>
+        </div>
+        <div id="buckets-list-card" class="card">
+          <table class="table">
+            <thead><tr><th>Bucket</th><th>Created</th><th>Actions</th></tr></thead>
+            <tbody id="buckets-tbody"></tbody>
+          </table>
+        </div>
+        <div id="objects-card" class="card hidden">
+          <div class="toolbar">
+            <div class="actions">
+              <button id="obj-back-btn" class="btn ghost">Back</button>
+              <input id="new-folder-name" type="text" placeholder="folder-name">
+              <button id="create-folder-btn" class="btn">New Folder</button>
+            </div>
+            <div class="actions">
+              <input id="upload-file-input" type="file">
+              <button id="upload-file-btn" class="btn primary">Upload File</button>
+            </div>
+          </div>
+          <table class="table">
+            <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Modified</th><th>Actions</th></tr></thead>
+            <tbody id="objects-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-iam-users" class="tab-panel hidden">
+        <div class="card">
+          <h3>Create MinIO S3 User</h3>
+          <div class="inline-form">
+            <input id="iam-new-ak" type="text" placeholder="Access Key (username)">
+            <input id="iam-new-sk" type="password" placeholder="Secret Key (min 8 chars)">
+            <button id="iam-create-btn" class="btn primary">Create User</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>MinIO Users</h3>
+          <table class="table">
+            <thead><tr><th>Access Key</th><th>Status</th><th>Policy</th><th>Actions</th></tr></thead>
+            <tbody id="iam-users-tbody"></tbody>
+          </table>
+        </div>
+        <div id="svc-acc-card" class="card hidden">
+          <div class="toolbar">
+            <h3 id="svc-acc-title">Credentials</h3>
+            <div class="actions">
+              <input id="svc-name" type="text" placeholder="Credential name">
+              <button id="svc-create-btn" class="btn primary">Generate Access Key</button>
+            </div>
+          </div>
+          <div id="svc-secret-banner" class="alert success hidden"></div>
+          <table class="table">
+            <thead><tr><th>Access Key</th><th>Name</th><th>Type</th><th>Actions</th></tr></thead>
+            <tbody id="svc-acc-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-policies" class="tab-panel hidden">
+        <div class="split-grid">
+          <div class="card">
+            <h3>Saved Policies</h3>
+            <table class="table">
+              <thead><tr><th>Name</th><th>Plain Summary</th><th>Actions</th></tr></thead>
+              <tbody id="policies-tbody"></tbody>
+            </table>
+            <div class="divider"></div>
+            <h4>Attach Policy to MinIO User</h4>
+            <div class="inline-form">
+              <input id="attach-ak" type="text" placeholder="MinIO Access Key">
+              <input id="attach-policy" type="text" placeholder="Policy Name">
+              <button id="attach-btn" class="btn">Attach</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Granular Policy Editor (Plain Language &harr; JSON)</h3>
+            <label>Policy Name
+              <input id="pol-name" type="text" placeholder="e.g. backups-readonly">
+            </label>
+            <div class="subcard">
+              <h4>Plain-Language Rule Builder</h4>
+              <div class="grid-4">
+                <select id="rule-effect"><option value="Allow">Allow</option><option value="Deny">Deny</option></select>
+                <select id="rule-level">
+                  <option value="read">Read &amp; List</option>
+                  <option value="write">Write / Upload / Delete</option>
+                  <option value="readwrite">Read &amp; Write</option>
+                  <option value="list">List Only</option>
+                  <option value="admin">Full Bucket Admin</option>
+                </select>
+                <input id="rule-bucket" type="text" placeholder="Bucket (or *)">
+                <input id="rule-prefix" type="text" placeholder="Folder/Prefix (optional)">
+              </div>
+              <div class="actions top-gap">
+                <button id="add-plain-rule-btn" class="btn">Add Rule &rarr; Build JSON</button>
+                <button id="explain-json-btn" class="btn ghost">Explain JSON &rarr; Plain</button>
+              </div>
+              <ul id="plain-rules-list" class="plain-list"></ul>
+            </div>
+            <label class="top-gap">Traditional IAM Policy JSON
+              <textarea id="pol-json" rows="12" spellcheck="false"></textarea>
+            </label>
+            <div class="actions top-gap">
+              <button id="save-policy-btn" class="btn primary">Save Policy</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-console-users" class="tab-panel hidden">
+        <div class="card">
+          <h3>Create Console User (SUDO Only)</h3>
+          <div class="grid-4">
+            <input id="cu-user" type="text" placeholder="Username">
+            <input id="cu-pass" type="password" placeholder="Password (min 8 chars)">
+            <select id="cu-role">
+              <option value="standard-user">standard-user</option>
+              <option value="admin">admin</option>
+              <option value="sudo">sudo</option>
+            </select>
+            <input id="cu-buckets" type="text" placeholder="Allowed buckets (comma-sep, optional)">
+          </div>
+          <div class="actions top-gap">
+            <button id="cu-create-btn" class="btn primary">Create Console User</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Console Accounts</h3>
+          <table class="table">
+            <thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Allowed Buckets</th><th>Actions</th></tr></thead>
+            <tbody id="cu-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-account" class="tab-panel hidden">
+        <div class="card narrow">
+          <h3>Change Console Password</h3>
+          <form id="own-pass-form" class="stack">
+            <label>Current Password <input id="own-curr-pass" type="password" required></label>
+            <label>New Password (min 8 chars) <input id="own-new-pass" type="password" required></label>
+            <button type="submit" class="btn primary">Update Password</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

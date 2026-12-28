@@ -1,0 +1,138 @@
+package adminconsole
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+type mockBackend struct {
+	store *ConsoleUsersStore
+}
+
+func (m *mockBackend) ClusterSummary(context.Context) ClusterSummary {
+	return ClusterSummary{ForkVersion: "0.3.0-yvcruz.1", ObjectLayerOK: true, IAMInitialized: true}
+}
+func (m *mockBackend) SessionSecret() []byte { return []byte("01234567890123456789012345678901") }
+func (m *mockBackend) LoadConsoleUsers(context.Context) (*ConsoleUsersStore, error) {
+	if m.store == nil {
+		return &ConsoleUsersStore{Version: 1}, nil
+	}
+	return m.store, nil
+}
+func (m *mockBackend) SaveConsoleUsers(_ context.Context, s *ConsoleUsersStore) error {
+	m.store = s
+	return nil
+}
+func (m *mockBackend) ListBuckets(context.Context) ([]BucketSummary, error) {
+	return []BucketSummary{{Name: "alpha"}, {Name: "beta"}}, nil
+}
+func (m *mockBackend) CreateBucket(context.Context, string) error { return nil }
+func (m *mockBackend) DeleteBucket(context.Context, string) error { return nil }
+func (m *mockBackend) ListObjects(context.Context, string, string, int) (*ListObjectsResult, error) {
+	return &ListObjectsResult{}, nil
+}
+func (m *mockBackend) CreateFolder(context.Context, string, string) error { return nil }
+func (m *mockBackend) PutObject(context.Context, string, string, io.Reader, int64, string) error {
+	return nil
+}
+func (m *mockBackend) GetObject(context.Context, string, string) (io.ReadCloser, int64, string, error) {
+	return io.NopCloser(strings.NewReader("ok")), 2, "text/plain", nil
+}
+func (m *mockBackend) DeleteObject(context.Context, string, string) error         { return nil }
+func (m *mockBackend) ListMinIOUsers(context.Context) ([]MinIOUserSummary, error) { return nil, nil }
+func (m *mockBackend) CreateMinIOUser(context.Context, string, string) error      { return nil }
+func (m *mockBackend) SetMinIOUserStatus(context.Context, string, bool) error     { return nil }
+func (m *mockBackend) DeleteMinIOUser(context.Context, string) error              { return nil }
+func (m *mockBackend) ListServiceAccounts(context.Context, string) ([]ServiceAccountSummary, error) {
+	return nil, nil
+}
+func (m *mockBackend) CreateServiceAccount(context.Context, string, string, string) (*CreatedCredential, error) {
+	return &CreatedCredential{AccessKey: "ak", SecretKey: "sk"}, nil
+}
+func (m *mockBackend) DeleteServiceAccount(context.Context, string) error       { return nil }
+func (m *mockBackend) ListPolicies(context.Context) ([]PolicySummary, error)    { return nil, nil }
+func (m *mockBackend) SavePolicy(context.Context, string, string) error         { return nil }
+func (m *mockBackend) DeletePolicy(context.Context, string) error               { return nil }
+func (m *mockBackend) AttachPolicyToUser(context.Context, string, string) error { return nil }
+
+func TestRoleHierarchyAndCSRF(t *testing.T) {
+	t.Setenv("MINIO_CONSOLE_SUDO_USER", "root-sudo")
+	t.Setenv("MINIO_CONSOLE_SUDO_PASSWORD", "SudoPass123!")
+
+	srv := NewServer(&mockBackend{}, false)
+	h := srv.Handler()
+
+	// 1. Login as sudo
+	loginBody, _ := json.Marshal(map[string]string{"username": "root-sudo", "password": "SudoPass123!"})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(loginBody))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("sudo login failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var loginResp struct {
+		CSRFToken string `json:"csrfToken"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &loginResp)
+	cookie := rec.Result().Cookies()[0]
+
+	// 2. CSRF required on POST
+	createAdminBody, _ := json.Marshal(map[string]any{"username": "op-admin", "password": "AdminPass123!", "role": "admin"})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/console/users", bytes.NewReader(createAdminBody))
+	req.AddCookie(cookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 without CSRF, got %d", rec.Code)
+	}
+
+	// 3. Create admin with CSRF
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/console/users", bytes.NewReader(createAdminBody))
+	req.AddCookie(cookie)
+	req.Header.Set("X-CSRF-Token", loginResp.CSRFToken)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 creating admin, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 4. Login as admin and verify sudo-only route is blocked (403)
+	adminLogin, _ := json.Marshal(map[string]string{"username": "op-admin", "password": "AdminPass123!"})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(adminLogin))
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("admin login failed: %d", rec.Code)
+	}
+	adminCookie := rec.Result().Cookies()[0]
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/console/users", nil)
+	req.AddCookie(adminCookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for admin accessing sudo route, got %d", rec.Code)
+	}
+}
+
+func TestPlainPolicyRoundTrip(t *testing.T) {
+	jsonStr, err := BuildPolicyJSONFromPlain([]PlainPolicyRule{
+		{Effect: "Allow", Bucket: "backups", Prefix: "2026", AccessLevel: "read"},
+	})
+	if err != nil {
+		t.Fatalf("BuildPolicyJSONFromPlain: %v", err)
+	}
+	rules, err := ExplainPolicyJSON(jsonStr)
+	if err != nil {
+		t.Fatalf("ExplainPolicyJSON: %v", err)
+	}
+	if len(rules) == 0 || !strings.Contains(rules[0].Summary, "backups") {
+		t.Fatalf("unexpected plain summary: %+v", rules)
+	}
+}

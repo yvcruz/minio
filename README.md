@@ -4,7 +4,8 @@
 > See [CONTEXT.md](CONTEXT.md) for architecture, production target (`CentOS Stream 8`, `linux/amd64`), and roadmap, [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) for the security audit, and [CHANGELOG.md](CHANGELOG.md) for release notes.
 >
 > **Reproducible Build (Linux `amd64` / CentOS Stream 8):**
-> Because upstream `github.com/minio/console` was removed from GitHub, build using `GOPROXY=https://proxy.golang.org,direct` and `GOTOOLCHAIN=go1.26.12` (verified on CentOS Stream 8), or run `pwsh -File buildscripts/build-fork.ps1` (Windows) / `./buildscripts/build-fork.sh` (Linux).
+> Upstream `github.com/minio/console` has been removed and replaced with the built-in hardened `internal/adminconsole` UI. Build using `GOPROXY=https://proxy.golang.org,direct` and `GOTOOLCHAIN=go1.26.12` (verified on CentOS Stream 8), or run `pwsh -File buildscripts/build-fork.ps1` (Windows) / `./buildscripts/build-fork.sh` (Linux).
+> Console bootstrap credentials can be set via `MINIO_CONSOLE_SUDO_USER` and `MINIO_CONSOLE_SUDO_PASSWORD` (otherwise a random initial `sudo` password is generated and logged on first startup).
 > Automated CI/CD rolling deployment to the 4-node cluster is defined in [.gitlab-ci.yml](.gitlab-ci.yml) using [buildscripts/deploy-node.sh](buildscripts/deploy-node.sh) (uses `http://172.28.117.128:3128` for external Go proxy access with `NO_PROXY` for internal hosts).
 
 > [!NOTE]
