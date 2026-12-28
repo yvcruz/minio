@@ -2,6 +2,11 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.5.3-yvcruz.1] - 2026-12-28
+
+### Added
+- **Effective Bucket Policy Plain-Language Summary:** Added `SummarizeBucketPolicy` (`internal/adminconsole/policy_plain.go`) exposed in `BucketDetail.PolicySummary` (`cmd/console-server.go`) and rendered at the top of `Buckets & Files -> Bucket Policy` to explain combined `Allow`, `Deny`, Custom R/W Rules, and IAM/Root write caveats in plain language.
+
 ## [0.5.2-yvcruz.1] - 2026-12-28
 
 ### Improved

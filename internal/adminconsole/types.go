@@ -162,6 +162,7 @@ type BucketDetail struct {
 	QuotaBytes      uint64            `json:"quotaBytes"`
 	PolicyJSON      string            `json:"policyJson"`
 	PlainRules      []PlainPolicyRule `json:"plainRules"`
+	PolicySummary   []string          `json:"policySummary"`
 	MatchingRWRules []string          `json:"matchingRwRules"`
 }
 

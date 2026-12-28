@@ -236,6 +236,8 @@
       $("bp-cancel-edit-btn").classList.add("hidden");
       const isAdmin = roleRank[state.user.role] >= roleRank.admin;
       const rules = det.plainRules || [];
+      $("bucket-effective-summary").innerHTML = (det.policySummary || []).map((line) => `<li>${escapeHTML(line)}</li>`).join("") ||
+        `<li class="muted">No policy summary available.</li>`;
       $("bucket-plain-tbody").innerHTML = rules.map((r, idx) => `
         <tr>
           <td>${idx + 1}</td>

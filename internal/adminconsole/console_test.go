@@ -179,4 +179,8 @@ func TestExplainBucketPolicyWithConditionsAndDedup(t *testing.T) {
 	if !strings.Contains(rules[0].Summary, "10.171.20.0/24") {
 		t.Fatalf("expected IP condition in summary, got %q", rules[0].Summary)
 	}
+	summary := SummarizeBucketPolicy("status", rules, nil)
+	if len(summary) < 2 {
+		t.Fatalf("expected consolidated summary lines, got %+v", summary)
+	}
 }

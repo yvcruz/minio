@@ -340,6 +340,7 @@ func (b *minioConsoleBackend) GetBucketDetail(ctx context.Context, bucket string
 			det.MatchingRWRules = append(det.MatchingRWRules, rl.PlainSummary())
 		}
 	}
+	det.PolicySummary = adminconsole.SummarizeBucketPolicy(bucket, det.PlainRules, det.MatchingRWRules)
 	return det, nil
 }
 

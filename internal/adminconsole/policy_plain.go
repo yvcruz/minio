@@ -201,6 +201,49 @@ func ExplainPolicyJSON(policyJSON string) ([]PlainPolicyRule, error) {
 	return rules, nil
 }
 
+// SummarizeBucketPolicy produces a consolidated human-readable summary of what a bucket's
+// combined Bucket Policy statements and Custom R/W Rules effectively allow and deny.
+func SummarizeBucketPolicy(bucket string, plainRules []PlainPolicyRule, rwSummaries []string) []string {
+	var out []string
+	var allows []string
+	var denies []string
+	hasWriteDenyAll := false
+
+	for _, r := range plainRules {
+		if strings.EqualFold(r.Effect, "Deny") {
+			denies = append(denies, r.Summary)
+			if (r.Prefix == "" || r.Prefix == "*") && r.ConditionsText == "" && (r.AccessLevel == "write" || r.AccessLevel == "admin") {
+				hasWriteDenyAll = true
+			}
+		} else {
+			allows = append(allows, r.Summary)
+		}
+	}
+
+	if len(plainRules) == 0 && len(rwSummaries) == 0 {
+		return []string{fmt.Sprintf("Bucket '%s' has no public Bucket Policy or Custom R/W Rules: only authorized IAM users and Root can access it.", bucket)}
+	}
+
+	if len(allows) > 0 {
+		out = append(out, "Public / Policy Allows: "+strings.Join(allows, "; ")+".")
+	} else {
+		out = append(out, fmt.Sprintf("No public Allow rules on '%s': anonymous requests are denied.", bucket))
+	}
+
+	if len(denies) > 0 {
+		out = append(out, "Explicit Denies (enforced on both anonymous and authenticated IAM users): "+strings.Join(denies, "; ")+".")
+	}
+
+	if len(rwSummaries) > 0 {
+		out = append(out, "Custom R/W Rules active: "+strings.Join(rwSummaries, "; ")+".")
+	}
+
+	if !hasWriteDenyAll {
+		out = append(out, "Important: Bucket Policy 'Allow' rules do NOT block writes by authenticated IAM users with IAM write permissions (or Root). Add an explicit Deny or a Custom R/W Rule (with 'Enforce on Root/Owner') to block writes everywhere.")
+	}
+	return out
+}
+
 // BuildPolicyJSONFromPlain converts plain-language rules into valid MinIO IAM JSON.
 func BuildPolicyJSONFromPlain(rules []PlainPolicyRule) (string, error) {
 	stmts := make([]rawIAMStatement, 0, len(rules))
