@@ -519,15 +519,31 @@
       }
       state.rootAccessKey = keysData.rootAccessKey || "";
       $("root-ak-badge").textContent = `Root Key: ${state.rootAccessKey || "-"}`;
-      $("all-keys-tbody").innerHTML = (keysData.serviceAccounts || []).map((c) => `
+      const rootRow = state.rootAccessKey ? `
+        <tr>
+          <td><code>${escapeHTML(state.rootAccessKey)}</code></td>
+          <td><span class="muted">-</span></td>
+          <td>MINIO_ROOT_USER</td>
+          <td><span class="badge sudo">root</span></td>
+          <td class="actions">
+            <button class="btn small-btn root-svc-open">${isEs() ? "Service accounts" : "Service accounts"}</button>
+            <span class="muted small">${isEs() ? "Inmutable (env)" : "Immutable (env)"}</span>
+          </td>
+        </tr>
+      ` : "";
+      const svcRows = (keysData.serviceAccounts || []).map((c) => `
         <tr>
           <td><code>${escapeHTML(c.accessKey)}</code></td>
           <td>${escapeHTML(c.parentUser || state.rootAccessKey || "-")}</td>
           <td>${escapeHTML(c.name || "-")}</td>
           <td><span class="badge">${escapeHTML(c.accountType || "service-account")}</span></td>
-          <td><button class="btn danger small-btn global-svc-del" data-ak="${escapeHTML(c.accessKey)}">Revoke</button></td>
+          <td><button class="btn danger small-btn global-svc-del" data-ak="${escapeHTML(c.accessKey)}">${isEs() ? "Revocar" : "Revoke"}</button></td>
         </tr>
-      `).join("") || `<tr><td colspan="5" class="muted">No service account keys found (Root key active).</td></tr>`;
+      `).join("");
+      $("all-keys-tbody").innerHTML = (rootRow + svcRows) || `<tr><td colspan="5" class="muted">${isEs() ? "No hay llaves activas." : "No active access keys found."}</td></tr>`;
+      if (document.querySelector(".root-svc-open")) {
+        document.querySelector(".root-svc-open").onclick = () => loadServiceAccounts(state.rootAccessKey);
+      }
       document.querySelectorAll(".global-svc-del").forEach((b) => b.onclick = async () => {
         if (!confirm(`Revoke key ${b.dataset.ak}?`)) return;
         try {

@@ -2,6 +2,11 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.11-yvcruz.1] - 2026-12-28
+
+### Fixed
+- **Root Access Key Visibility in Active Keys Table (`internal/adminconsole/ui/app.js`):** Displayed the active `MINIO_ROOT_USER` (`globalActiveCred.AccessKey`) directly as the top row in `#all-keys-tbody` (marked `root` and `Immutable (env)` with a quick `Service accounts` button) instead of only showing it in the header badge when no service accounts exist.
+
 ## [0.6.10-yvcruz.1] - 2026-12-28
 
 ### Changed
