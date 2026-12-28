@@ -185,6 +185,17 @@
     if (tab === "account") loadAccount();
   }
 
+  function formatUptime(sec) {
+    const s = Math.max(0, Number(sec || 0));
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m`;
+    return `${s}s`;
+  }
+
   async function loadOverview() {
     try {
       const info = await api("/api/v1/cluster/info");
@@ -254,10 +265,19 @@
         $("topbar-health-pill").className = `badge ${det.offlineDrives > 0 ? "warn" : "standard-user"}`;
         $("nodes-tbody").innerHTML = (det.nodes || []).map((n) => `
           <tr>
-            <td><strong>${escapeHTML(n.endpoint)}</strong></td>
-            <td><span class="badge ${n.state === "online" ? "standard-user" : "sudo"}">${escapeHTML(n.state === "online" ? t("state_online") : t("state_offline"))}</span></td>
-            <td class="mono">${escapeHTML(n.version || "-")}</td>
-            <td>${n.drivesOk}/${n.drivesTotal} OK</td>
+            <td>
+              <strong>${escapeHTML(n.endpoint)}</strong>
+              ${n.isLeader ? `<span class="badge admin" style="margin-left:6px;">Leader</span>` : ""}
+            </td>
+            <td>
+              <span class="badge ${n.state === "online" ? "standard-user" : "sudo"}">${escapeHTML(n.state === "online" ? t("state_online") : t("state_offline"))}</span>
+              <div class="muted small" style="margin-top:4px;">↑ ${escapeHTML(formatUptime(n.uptime))}</div>
+            </td>
+            <td class="small">
+              <div><strong>${escapeHTML(n.numCpu || "-")}</strong> CPUs</div>
+              <div class="muted">${formatBytes(n.memAlloc || 0)} Go</div>
+            </td>
+            <td><strong>${n.drivesOk}/${n.drivesTotal}</strong> OK</td>
             <td class="small">${(n.drives || []).map((d) => {
               const dp = d.totalSpace > 0 ? Math.min(100, (d.usedSpace / d.totalSpace) * 100) : 0;
               const dState = d.state === "ok" || d.state === "online" ? t("state_online") : escapeHTML(d.state);
@@ -839,16 +859,6 @@
   async function loadMonitoring() {
     try {
       const mon = await api("/api/v1/monitoring");
-      $("mon-nodes-tbody").innerHTML = (mon.nodes || []).map((n) => `
-        <tr>
-          <td><strong>${escapeHTML(n.endpoint)}</strong></td>
-          <td><span class="badge ${n.isLeader ? "admin" : ""}">${n.isLeader ? "Leader" : "Peer"}</span></td>
-          <td>${escapeHTML(n.numCpu || "-")}</td>
-          <td>${formatBytes(n.memAlloc || 0)}</td>
-          <td>${escapeHTML(n.uptime || 0)}s</td>
-          <td class="small">${Object.entries(n.network || {}).map(([k, v]) => `<code>${escapeHTML(k)}</code>: ${escapeHTML(v)}`).join("<br>") || "-"}</td>
-        </tr>
-      `).join("");
       $("mon-activity-tbody").innerHTML = (mon.consoleActivity || []).map((a) => `
         <tr>
           <td class="small">${escapeHTML(new Date(a.time).toLocaleString())}</td>
@@ -857,14 +867,14 @@
           <td class="mono">${escapeHTML(a.sourceIp)}</td>
           <td class="small">${escapeHTML(a.action)}${a.detail ? " — " + escapeHTML(a.detail) : ""}</td>
         </tr>
-      `).join("") || `<tr><td colspan="5" class="muted">No console activity recorded yet.</td></tr>`;
+      `).join("") || `<tr><td colspan="5" class="muted">${isEs() ? "Sin actividad de consola registrada aún." : "No console activity recorded yet."}</td></tr>`;
       $("mon-logs-tbody").innerHTML = (mon.serverLogs || []).map((l) => `
         <tr>
           <td class="small">${escapeHTML(l.time || "")}</td>
           <td><span class="badge">${escapeHTML(l.level || "INFO")}</span></td>
           <td class="small">${escapeHTML(l.message || "")}</td>
         </tr>
-      `).join("") || `<tr><td colspan="3" class="muted">No buffered server logs available.</td></tr>`;
+      `).join("") || `<tr><td colspan="3" class="muted">${isEs() ? "No hay logs del servidor en búfer." : "No buffered server logs available."}</td></tr>`;
     } catch (e) { showToast(e.message, "error"); }
   }
 

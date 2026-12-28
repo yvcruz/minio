@@ -2,6 +2,13 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.10-yvcruz.1] - 2026-12-28
+
+### Changed
+- **Unified Node Runtime Telemetry in Cluster Overview (`internal/adminconsole/ui`):**
+  - Integrated node role (`Leader`), formatted uptime (`formatUptime`), CPU count, and Go memory allocation directly into the `Cluster overview` nodes table.
+  - Removed the redundant `Cluster node runtime and peer network` subsection from `Monitoring and logs`, keeping that tab focused on console activity audit and server logs.
+
 ## [0.6.9-yvcruz.1] - 2026-12-28
 
 ### Changed

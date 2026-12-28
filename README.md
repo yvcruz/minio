@@ -14,7 +14,7 @@
 2. **Built-in Hardened Admin Console (`internal/adminconsole`):**
    - **Separate Console Authentication & 3-Tier RBAC:** Dedicated console accounts (`.minio.sys/config/console-users.json`) with `sudo`, `admin`, and `standard-user` roles (`sudo`-only console account management).
    - **Modern Light UI & ES/EN i18n:** Sentence-case enterprise interface defaulting to Spanish (`es`) with an instant `ES` / `EN` switcher persisted in `localStorage`.
-   - **Cluster Telemetry & Logs:** Color-coded KPI cards (cluster health, erasure drives, capacity used, stored objects) with a compact release/commit strip, active console sessions, activity audit log, and server logs.
+   - **Cluster Telemetry & Logs:** Color-coded KPI cards (cluster health, erasure drives, capacity used, stored objects), unified node uptime/CPU/memory/drive table with a compact release/commit strip, plus a dedicated view for console sessions, activity audit log, and server logs.
    - **Buckets, Files & Ghost-Folder Cleanup:** Full object browser with upload/download/delete, including `DeletePrefix` cleanup for empty directory markers.
    - **IAM & Access Keys Management:** Manage MinIO S3 users (create, enable/disable, delete, attach IAM policies), root key visibility, and per-user service accounts.
    - **4-Step R/W Rule Wizard & In-Context Bucket Editing:** Guided wizard for creating and editing R/W rules either globally or directly inside a bucket's `R/W rules` tab without losing context.

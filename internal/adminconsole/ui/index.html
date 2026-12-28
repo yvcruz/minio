@@ -105,7 +105,7 @@
           </div>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th data-i18n="col_node">Nodo</th><th data-i18n="col_state">Estado</th><th data-i18n="col_version">Versión</th><th data-i18n="col_drives">Discos</th><th data-i18n="col_drive_usage">Uso y Rutas de Discos</th></tr></thead>
+              <thead><tr><th data-i18n="col_node">Nodo</th><th data-i18n="col_state_uptime">Estado y actividad</th><th data-i18n="col_resources">CPU / Memoria</th><th data-i18n="col_drives">Discos</th><th data-i18n="col_drive_usage">Uso y Rutas de Discos</th></tr></thead>
               <tbody id="nodes-tbody"></tbody>
             </table>
           </div>
@@ -374,21 +374,12 @@
       </section>
 
       <section id="tab-monitoring" class="tab-panel hidden">
-        <div class="card">
-          <div class="toolbar">
-            <h3 data-i18n="mon_nodes_title">Runtime de Nodos y Red entre Peers</h3>
-            <button id="refresh-mon-btn" class="btn small-btn" data-i18n="refresh">Actualizar</button>
-          </div>
-          <div class="table-wrap">
-            <table class="table">
-              <thead><tr><th data-i18n="col_node">Nodo</th><th data-i18n="col_role">Rol</th><th data-i18n="col_cpus">CPUs</th><th data-i18n="col_mem">Mem Go</th><th data-i18n="col_uptime">Actividad</th><th data-i18n="col_network">Red de pares</th></tr></thead>
-              <tbody id="mon-nodes-tbody"></tbody>
-            </table>
-          </div>
-        </div>
         <div class="split-grid">
           <div class="card">
-            <h3 data-i18n="mon_activity_title">Actividad y Sesiones de Consola</h3>
+            <div class="toolbar">
+              <h3 data-i18n="mon_activity_title">Actividad y sesiones de consola</h3>
+              <button id="refresh-mon-btn" class="btn small-btn" data-i18n="refresh">Actualizar</button>
+            </div>
             <div class="table-wrap">
               <table class="table">
                 <thead><tr><th data-i18n="col_time">Fecha/Hora</th><th data-i18n="col_user">Usuario</th><th data-i18n="col_role">Rol</th><th data-i18n="col_ip">Dirección IP</th><th data-i18n="col_action">Acción</th></tr></thead>
@@ -397,7 +388,7 @@
             </div>
           </div>
           <div class="card">
-            <h3 data-i18n="mon_logs_title">Logs del Servidor</h3>
+            <h3 data-i18n="mon_logs_title">Logs del servidor</h3>
             <div class="table-wrap">
               <table class="table">
                 <thead><tr><th data-i18n="col_time">Fecha/Hora</th><th data-i18n="col_level">Nivel</th><th data-i18n="col_message">Mensaje</th></tr></thead>
