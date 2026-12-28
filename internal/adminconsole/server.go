@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -494,6 +495,22 @@ func (s *Server) handleListObjects(w http.ResponseWriter, r *http.Request, _ *se
 	writeJSON(w, http.StatusOK, res)
 }
 
+func (s *Server) checkConsoleRWAllowed(ctx context.Context, r *http.Request, action, bucket, object, username string) bool {
+	rules, err := s.backend.ListRWRules(ctx)
+	if err != nil {
+		return true
+	}
+	dec, _ := rwrules.Evaluate(rules, rwrules.EvalInput{
+		Action:    action,
+		Bucket:    bucket,
+		Object:    object,
+		Principal: username,
+		IsOwner:   true, // console admin/sudo acts with owner privileges unless EnforceOnOwner is set
+		SourceIP:  r.RemoteAddr,
+	})
+	return dec != rwrules.DecisionDeny
+}
+
 func (s *Server) handleCreateFolder(w http.ResponseWriter, r *http.Request, _ *sessionClaims, user *ConsoleUser) {
 	bucket := r.PathValue("bucket")
 	if !bucketAllowed(user, bucket) {
@@ -507,10 +524,19 @@ func (s *Server) handleCreateFolder(w http.ResponseWriter, r *http.Request, _ *s
 		writeJSONError(w, http.StatusBadRequest, "folder prefix is required")
 		return
 	}
+	cleanPrefix := strings.TrimPrefix(strings.TrimSpace(req.Prefix), "/")
+	if !strings.HasSuffix(cleanPrefix, "/") {
+		cleanPrefix += "/"
+	}
+	if !s.checkConsoleRWAllowed(r.Context(), r, "s3:PutObject", bucket, cleanPrefix, user.Username) {
+		writeJSONError(w, http.StatusForbidden, "blocked by custom R/W rule")
+		return
+	}
 	if err := s.backend.CreateFolder(r.Context(), bucket, req.Prefix); err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.recordActivity(user.Username, user.Role, r.RemoteAddr, "create-folder", bucket+"/"+cleanPrefix)
 	writeJSON(w, http.StatusCreated, map[string]bool{"ok": true})
 }
 
@@ -536,6 +562,10 @@ func (s *Server) handleUploadObject(w http.ResponseWriter, r *http.Request, _ *s
 		prefix += "/"
 	}
 	key := prefix + path.Base(hdr.Filename)
+	if !s.checkConsoleRWAllowed(r.Context(), r, "s3:PutObject", bucket, key, user.Username) {
+		writeJSONError(w, http.StatusForbidden, "blocked by custom R/W rule")
+		return
+	}
 	ct := hdr.Header.Get("Content-Type")
 	if ct == "" {
 		ct = "application/octet-stream"
@@ -544,6 +574,7 @@ func (s *Server) handleUploadObject(w http.ResponseWriter, r *http.Request, _ *s
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.recordActivity(user.Username, user.Role, r.RemoteAddr, "upload-object", bucket+"/"+key)
 	writeJSON(w, http.StatusCreated, map[string]any{"ok": true, "key": key})
 }
 
@@ -820,6 +851,12 @@ func (s *Server) handleSaveRWRule(w http.ResponseWriter, r *http.Request, _ *ses
 	if req.Effect != rwrules.EffectAllow && req.Effect != rwrules.EffectDeny {
 		writeJSONError(w, http.StatusBadRequest, "effect must be allow or deny")
 		return
+	}
+	if req.KeyRegex != "" {
+		if _, err := regexp.Compile(req.KeyRegex); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid keyRegex: "+err.Error())
+			return
+		}
 	}
 
 	s.mu.Lock()

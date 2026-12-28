@@ -455,8 +455,9 @@
     const prefix = $("rw-prefix").value ? `/${$("rw-prefix").value}` : "";
     const principal = $("rw-principal-select").value || "*";
     const cidr = $("rw-cidrs").value ? ` from IP [${$("rw-cidrs").value}]` : "";
+    const rx = $("rw-regex").value ? ($("rw-regex-mode").value === "require" ? ` if key does NOT match ${$("rw-regex").value}` : ` matching ${$("rw-regex").value}`) : "";
     const owner = $("rw-owner").checked ? " (including Root/Owner)" : "";
-    $("rw-live-preview").innerHTML = `<strong>Rule Preview:</strong> <span class="badge ${effect === "DENY" ? "sudo" : "standard-user"}">${escapeHTML(effect)}</span> [${escapeHTML(ops)}] on <strong>${escapeHTML(bucket + prefix)}</strong> for <strong>${escapeHTML(principal)}</strong>${escapeHTML(cidr)}${escapeHTML(owner)}`;
+    $("rw-live-preview").innerHTML = `<strong>Rule Preview:</strong> <span class="badge ${effect === "DENY" ? "sudo" : "standard-user"}">${escapeHTML(effect)}</span> [${escapeHTML(ops)}] on <strong>${escapeHTML(bucket + prefix)}</strong> for <strong>${escapeHTML(principal)}</strong>${escapeHTML(cidr)}${escapeHTML(rx)}${escapeHTML(owner)}`;
   }
 
   async function loadRWRules() {
@@ -848,7 +849,7 @@
     if (state.rootAccessKey) loadServiceAccounts(state.rootAccessKey);
   };
 
-  ["rw-effect", "rw-op", "rw-bucket", "rw-prefix", "rw-principal-select", "rw-cidrs", "rw-owner"].forEach((id) => {
+  ["rw-effect", "rw-op", "rw-bucket", "rw-prefix", "rw-principal-select", "rw-cidrs", "rw-regex", "rw-regex-mode", "rw-owner"].forEach((id) => {
     if ($(id)) $(id).addEventListener("input", updateRWPreview);
     if ($(id)) $(id).addEventListener("change", updateRWPreview);
   });
@@ -860,6 +861,20 @@
     $("rw-prefix").value = "dd/*";
     $("rw-principal-select").value = "*";
     $("rw-cidrs").value = "";
+    $("rw-regex").value = "";
+    $("rw-regex-mode").value = "forbid";
+    $("rw-owner").checked = true;
+    updateRWPreview();
+  };
+  $("tpl-folder-regex").onclick = () => {
+    $("rw-name").value = "Require 10-digit 535/536 folder";
+    $("rw-effect").value = "deny";
+    $("rw-op").value = "write";
+    $("rw-prefix").value = "";
+    $("rw-principal-select").value = "*";
+    $("rw-cidrs").value = "";
+    $("rw-regex").value = "^(535|536)[0-9]{7}(/|$)";
+    $("rw-regex-mode").value = "require";
     $("rw-owner").checked = true;
     updateRWPreview();
   };
@@ -898,6 +913,8 @@
           operations: ops,
           bucket: $("rw-bucket").value || "*",
           prefix: $("rw-prefix").value || "",
+          keyRegex: $("rw-regex").value.trim(),
+          keyRegexMode: $("rw-regex-mode").value,
           principals: [principal],
           sourceCidrs: cidrs,
           enforceOnOwner: $("rw-owner").checked

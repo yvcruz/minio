@@ -2,6 +2,12 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.5.0-yvcruz.1] - 2026-12-28
+
+### Added
+- **Regex & Folder Naming Enforcement in Custom R/W Rules (`internal/rwrules`):** Added `KeyRegex` (RE2 linear-time regex) and `KeyRegexMode` (`require` vs `forbid`) to enforce folder/key naming rules (e.g., `^(535|536)[0-9]{7}(/|$)` for 10-digit folders starting with `535` or `536` in bucket `status`) across all S3 write paths AND `internal/adminconsole` folder creation/uploads.
+- Added `KeyRegex` validation, `Template: Naming Regex (535/536)` button, and live preview in the `Custom R/W Rules` UI.
+
 ## [0.4.6-yvcruz.1] - 2026-12-28
 
 ### Fixed

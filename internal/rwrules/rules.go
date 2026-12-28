@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -35,6 +36,8 @@ type Rule struct {
 	Operations     []Operation `json:"operations"`
 	Bucket         string      `json:"bucket"`
 	Prefix         string      `json:"prefix"`
+	KeyRegex       string      `json:"keyRegex,omitempty"`
+	KeyRegexMode   string      `json:"keyRegexMode,omitempty"` // "require" (deny if not matching) or "forbid" (match normally)
 	Principals     []string    `json:"principals,omitempty"`
 	SourceCIDRs    []string    `json:"sourceCidrs,omitempty"`
 	EnforceOnOwner bool        `json:"enforceOnOwner"`
@@ -126,6 +129,13 @@ func (r Rule) PlainSummary() string {
 	if len(r.SourceCIDRs) > 0 {
 		extra += " from IP [" + strings.Join(r.SourceCIDRs, ", ") + "]"
 	}
+	if r.KeyRegex != "" {
+		if r.KeyRegexMode == "require" {
+			extra += fmt.Sprintf(" when key does NOT match regex %q", r.KeyRegex)
+		} else {
+			extra += fmt.Sprintf(" matching regex %q", r.KeyRegex)
+		}
+	}
 	if r.EnforceOnOwner {
 		extra += " (enforced on root/owner)"
 	}
@@ -180,6 +190,24 @@ func ruleMatches(r Rule, reqOps []Operation, in EvalInput) bool {
 	}
 	if len(r.SourceCIDRs) > 0 && !cidrMatch(r.SourceCIDRs, in.SourceIP) {
 		return false
+	}
+	if r.KeyRegex != "" {
+		re, err := regexp.Compile(r.KeyRegex)
+		if err != nil {
+			return false
+		}
+		target := strings.TrimPrefix(in.Object, "/")
+		if p := strings.TrimPrefix(strings.TrimSuffix(r.Prefix, "*"), "/"); p != "" {
+			target = strings.TrimPrefix(target, p)
+		}
+		matched := re.MatchString(target)
+		if r.KeyRegexMode == "require" {
+			// Rule triggers (e.g. DENY) when the object/folder name FAILS to match the required pattern.
+			return !matched
+		}
+		if !matched {
+			return false
+		}
 	}
 	return true
 }

@@ -312,6 +312,7 @@
             <h3>Seamless Read/Write Rules</h3>
             <div class="actions">
               <button id="tpl-protect-folder" class="btn small-btn">Template: Protect Folder</button>
+              <button id="tpl-folder-regex" class="btn small-btn">Template: Naming Regex (535/536)</button>
               <button id="tpl-block-ip" class="btn small-btn">Template: Block IP/CIDR</button>
               <button id="tpl-allow-read" class="btn small-btn">Template: Allow Read Prefix</button>
             </div>
@@ -351,6 +352,17 @@
               <span style="display:flex;align-items:center;gap:8px;">
                 <input id="rw-owner" type="checkbox" checked> Enforce even on Root/Owner
               </span>
+            </label>
+          </div>
+          <div class="grid-2 top-gap">
+            <label>Key / Folder Naming Regex (optional, RE2)
+              <input id="rw-regex" type="text" placeholder="e.g. ^(535|536)[0-9]{7}(/|$)">
+            </label>
+            <label>Regex Mode
+              <select id="rw-regex-mode">
+                <option value="forbid">Trigger when key matches regex</option>
+                <option value="require">Trigger when key does NOT match regex (Naming Enforcement)</option>
+              </select>
             </label>
           </div>
           <div id="rw-live-preview" class="subcard small"></div>

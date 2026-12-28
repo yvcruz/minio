@@ -107,3 +107,48 @@ func TestDenyOverridesAllowAndCIDRMatch(t *testing.T) {
 		t.Fatalf("expected DecisionAllow for non-blocked IP, got %v", dec)
 	}
 }
+
+func TestFolderNamingRegexRule(t *testing.T) {
+	rules := []Rule{
+		{
+			ID:             "cuba-phone-folder",
+			Name:           "Require 10-char folder starting with 535 or 536",
+			Enabled:        true,
+			Effect:         EffectDeny,
+			Operations:     []Operation{OpWrite},
+			Bucket:         "status",
+			KeyRegex:       `^(535|536)[0-9]{7}(/|$)`,
+			KeyRegexMode:   "require",
+			Principals:     []string{"*"},
+			EnforceOnOwner: true,
+		},
+	}
+
+	// Valid 10-char folder starting with 535 or 536 -> allowed (NoMatch)
+	for _, valid := range []string{"5351234567/", "5369876543/data.json"} {
+		dec, _ := Evaluate(rules, EvalInput{
+			Action:    "s3:PutObject",
+			Bucket:    "status",
+			Object:    valid,
+			Principal: "app",
+			IsOwner:   true,
+		})
+		if dec != DecisionNoMatch {
+			t.Fatalf("expected valid key %q to pass, got %v", valid, dec)
+		}
+	}
+
+	// Invalid folder names -> DecisionDeny
+	for _, invalid := range []string{"5371234567/a.txt", "535123/a.txt", "53512345678/a.txt", "other/a.txt"} {
+		dec, _ := Evaluate(rules, EvalInput{
+			Action:    "s3:PutObject",
+			Bucket:    "status",
+			Object:    invalid,
+			Principal: "app",
+			IsOwner:   true,
+		})
+		if dec != DecisionDeny {
+			t.Fatalf("expected invalid key %q to be denied, got %v", invalid, dec)
+		}
+	}
+}
