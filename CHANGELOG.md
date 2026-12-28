@@ -2,6 +2,16 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.2-yvcruz.1] - 2026-12-28
+
+### Fixed
+- **Strict Sentence-Case Typography:** Normalized all UI titles, section headings, navigation labels, buttons, and table headers in `internal/adminconsole/ui/i18n.js` (`es` and `en`) to sentence-case and removed `text-transform: uppercase` from `.nav-section`, `.stat-label`, and `.table th` in `styles.css`.
+
+## [0.6.1-yvcruz.1] - 2026-12-28
+
+### Added
+- **Spanish / English Internationalization (i18n):** Added `internal/adminconsole/ui/i18n.js` (defaulting to Spanish `es` with instant `ES` / `EN` switcher persisted in `localStorage` on both the login screen and topbar), translating navigation, headings, buttons, placeholders, and section titles across `index.html` and `app.js`.
+
 ## [0.6.0-yvcruz.1] - 2026-12-28
 
 ### Added

@@ -17,6 +17,7 @@
 
   const roleRank = { "standard-user": 1, "admin": 2, "sudo": 3 };
   const $ = (id) => document.getElementById(id);
+  const t = (k) => (window.consoleI18n ? window.consoleI18n.t(k) : k);
 
   function showToast(msg, kind = "info") {
     const el = $("toast");
@@ -108,14 +109,14 @@
       p.classList.toggle("hidden", p.id !== `tab-${tab}`);
     });
     const meta = {
-      "overview": ["Cluster Overview", "Real-time node health, erasure drives, and capacity"],
-      "buckets": ["Buckets & Files", "Browse buckets, folders, objects, and bucket policies"],
-      "iam-users": ["MinIO Users & Access Keys", "Manage S3 IAM users, root keys, and service accounts"],
-      "policies": ["Granular Policies", "Guided IAM policy builder with Plain-Language preview"],
-      "rwrules": ["Custom Seamless R/W Rules", "Enforce read/write protections across all S3 paths"],
-      "monitoring": ["Monitoring, Sessions & Logs", "Node runtime metrics, console sessions, and server logs"],
-      "console-users": ["Console Users & Roles", "SUDO-only administration of console accounts"],
-      "account": ["My Account", "Profile, role permissions, session posture, and password"]
+      "overview": [t("title_overview"), t("sub_overview")],
+      "buckets": [t("title_buckets"), t("sub_buckets")],
+      "iam-users": [t("title_iam_users"), t("sub_iam_users")],
+      "policies": [t("title_policies"), t("sub_policies")],
+      "rwrules": [t("title_rwrules"), t("sub_rwrules")],
+      "monitoring": [t("title_monitoring"), t("sub_monitoring")],
+      "console-users": [t("title_console_users"), t("sub_console_users")],
+      "account": [t("title_account"), t("sub_account")]
     }[tab] || [tab, ""];
     $("page-title").textContent = meta[0];
     $("page-subtitle").textContent = meta[1];
@@ -1107,7 +1108,17 @@
     } catch (e) { showToast(e.message, "error"); }
   };
 
-  // Boot session check
+  // Boot session check & i18n
+  if (window.consoleI18n) {
+    window.consoleI18n.apply();
+    document.querySelectorAll(".lang-select").forEach((sel) => {
+      sel.onchange = () => {
+        window.consoleI18n.setLang(sel.value);
+        const activeNav = document.querySelector(".nav-item.active");
+        if (activeNav && state.user) switchTab(activeNav.dataset.tab);
+      };
+    });
+  }
   api("/api/v1/auth/me")
     .then((res) => setLoggedIn(res))
     .catch(() => setLoggedOut());

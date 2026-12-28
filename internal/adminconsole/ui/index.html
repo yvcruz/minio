@@ -9,29 +9,35 @@
 <body>
   <div id="login-view" class="login-wrap hidden">
     <div class="login-card">
-      <div class="brand-row">
-        <div class="brand-logo" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
-          </svg>
+      <div class="brand-row" style="justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+            </svg>
+          </div>
+          <div>
+            <h1 data-i18n="login_title">Consola de Administración MinIO</h1>
+            <p data-i18n="login_subtitle">Edición Endurecida &middot; yvcruz@gitz17.uci.cu</p>
+          </div>
         </div>
-        <div>
-          <h1>MinIO Admin Console</h1>
-          <p>Hardened Fork Edition &middot; yvcruz@gitz17.uci.cu</p>
-        </div>
+        <select class="lang-select" aria-label="Language" style="width:auto;padding:4px 8px;">
+          <option value="es">ES</option>
+          <option value="en">EN</option>
+        </select>
       </div>
       <form id="login-form" class="stack">
-        <label>Console Username
+        <label><span data-i18n="login_user">Usuario de Consola</span>
           <input id="login-user" type="text" autocomplete="username" placeholder="console_sudo" required>
         </label>
-        <label>Console Password
+        <label><span data-i18n="login_pass">Contraseña de Consola</span>
           <input id="login-pass" type="password" autocomplete="current-password" required>
         </label>
         <div id="login-error" class="alert error hidden"></div>
-        <button type="submit" class="btn primary">Sign in to Console</button>
+        <button type="submit" class="btn primary" data-i18n="login_btn">Iniciar sesión en la Consola</button>
       </form>
       <div class="hint-box">
-        <strong>Isolated Authentication:</strong> Console credentials are stored separately from MinIO S3 root and IAM access keys.
+        <strong data-i18n="login_hint_title">Autenticación Aislada:</strong> <span data-i18n="login_hint_body">Las credenciales de consola están separadas de las llaves Root e IAM de MinIO S3.</span>
       </div>
     </div>
   </div>
@@ -51,37 +57,41 @@
       </div>
 
       <nav class="nav">
-        <div class="nav-section">Infrastructure</div>
-        <button class="nav-item active" data-tab="overview">Cluster Overview</button>
-        <button class="nav-item role-admin" data-tab="monitoring">Monitoring &amp; Logs</button>
+        <div class="nav-section" data-i18n="nav_infra">Infraestructura</div>
+        <button class="nav-item active" data-tab="overview" data-i18n="nav_overview">Resumen del Clúster</button>
+        <button class="nav-item role-admin" data-tab="monitoring" data-i18n="nav_monitoring">Monitorización y Logs</button>
 
-        <div class="nav-section">Storage &amp; Access</div>
-        <button class="nav-item" data-tab="buckets">Buckets &amp; Files</button>
-        <button class="nav-item role-admin" data-tab="iam-users">MinIO Users &amp; Keys</button>
+        <div class="nav-section" data-i18n="nav_storage">Almacenamiento y Acceso</div>
+        <button class="nav-item" data-tab="buckets" data-i18n="nav_buckets">Buckets y Archivos</button>
+        <button class="nav-item role-admin" data-tab="iam-users" data-i18n="nav_iam_users">Usuarios MinIO y Llaves</button>
 
-        <div class="nav-section role-admin">Security &amp; Rules</div>
-        <button class="nav-item role-admin" data-tab="policies">Granular Policies</button>
-        <button class="nav-item role-admin" data-tab="rwrules">Custom R/W Rules</button>
+        <div class="nav-section role-admin" data-i18n="nav_security">Seguridad y Reglas</div>
+        <button class="nav-item role-admin" data-tab="policies" data-i18n="nav_policies">Políticas Granulares</button>
+        <button class="nav-item role-admin" data-tab="rwrules" data-i18n="nav_rwrules">Reglas R/W Personalizadas</button>
 
-        <div class="nav-section">Administration</div>
-        <button class="nav-item role-sudo" data-tab="console-users">Console Users &amp; Roles</button>
-        <button class="nav-item" data-tab="account">My Account</button>
+        <div class="nav-section" data-i18n="nav_admin">Administración</div>
+        <button class="nav-item role-sudo" data-tab="console-users" data-i18n="nav_console_users">Usuarios y Roles de Consola</button>
+        <button class="nav-item" data-tab="account" data-i18n="nav_account">Mi Cuenta</button>
       </nav>
 
       <div class="sidebar-footer">
         <div id="current-user-info" class="user-chip"></div>
-        <button id="logout-btn" class="btn small-btn">Sign out</button>
+        <button id="logout-btn" class="btn small-btn" data-i18n="sign_out">Cerrar sesión</button>
       </div>
     </aside>
 
     <main class="main">
       <header class="topbar">
         <div>
-          <h2 id="page-title">Cluster Overview</h2>
-          <div id="page-subtitle" class="topbar-sub">Real-time storage, security, and cluster governance</div>
+          <h2 id="page-title">Resumen del Clúster</h2>
+          <div id="page-subtitle" class="topbar-sub">Salud de nodos, discos erasure y capacidad en tiempo real</div>
         </div>
         <div class="topbar-right">
-          <span id="topbar-health-pill" class="badge standard-user">System Healthy</span>
+          <select class="lang-select" aria-label="Language" style="padding:4px 8px;">
+            <option value="es">ES</option>
+            <option value="en">EN</option>
+          </select>
+          <span id="topbar-health-pill" class="badge standard-user" data-i18n="system_healthy">Clúster Saludable</span>
           <div id="toast" class="toast hidden"></div>
         </div>
       </header>
@@ -90,12 +100,12 @@
         <div id="cluster-cards" class="cards-grid"></div>
         <div class="card">
           <div class="toolbar">
-            <h3>Cluster Nodes &amp; Erasure Drives</h3>
-            <button id="refresh-overview-btn" class="btn small-btn">Refresh Telemetry</button>
+            <h3 data-i18n="nodes_title">Nodos del Clúster y Discos Erasure</h3>
+            <button id="refresh-overview-btn" class="btn small-btn" data-i18n="refresh_telemetry">Actualizar Telemetría</button>
           </div>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Node Endpoint</th><th>State</th><th>Version</th><th>Drives</th><th>Drive Usage &amp; Paths</th></tr></thead>
+              <thead><tr><th data-i18n="col_node">Nodo</th><th data-i18n="col_state">Estado</th><th data-i18n="col_version">Versión</th><th data-i18n="col_drives">Discos</th><th data-i18n="col_drive_usage">Uso y Rutas de Discos</th></tr></thead>
               <tbody id="nodes-tbody"></tbody>
             </table>
           </div>
@@ -106,16 +116,16 @@
         <div class="toolbar">
           <div id="bucket-breadcrumb" class="breadcrumb">Buckets</div>
           <div class="actions role-admin">
-            <input id="bucket-filter-input" type="text" placeholder="Filter buckets...">
-            <input id="new-bucket-name" type="text" placeholder="new-bucket-name">
-            <button id="create-bucket-btn" class="btn primary">Create Bucket</button>
+            <input id="bucket-filter-input" type="text" data-i18n-ph="filter_buckets_ph" placeholder="Filtrar buckets...">
+            <input id="new-bucket-name" type="text" data-i18n-ph="new_bucket_ph" placeholder="nombre-nuevo-bucket">
+            <button id="create-bucket-btn" class="btn primary" data-i18n="create_bucket">Crear Bucket</button>
           </div>
         </div>
 
         <div id="buckets-list-card" class="card">
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Bucket</th><th>Objects</th><th>Size</th><th>Versioning</th><th>Bucket Policy</th><th>Created</th><th>Actions</th></tr></thead>
+              <thead><tr><th data-i18n="col_bucket">Bucket</th><th data-i18n="col_objects">Objetos</th><th data-i18n="col_size">Tamaño</th><th data-i18n="col_versioning">Versionado</th><th data-i18n="col_bpolicy">Política de Bucket</th><th data-i18n="col_created">Creado</th><th data-i18n="col_actions">Acciones</th></tr></thead>
               <tbody id="buckets-tbody"></tbody>
             </table>
           </div>
@@ -125,29 +135,29 @@
           <div class="toolbar">
             <div id="bucket-meta-badges" class="actions"></div>
             <div class="actions">
-              <button class="btn small-btn bsub-tab active" data-btab="files">Files &amp; Folders</button>
-              <button class="btn small-btn bsub-tab" data-btab="bpolicy">Bucket Policy</button>
-              <button class="btn small-btn bsub-tab" data-btab="brules">Bucket R/W Rules</button>
+              <button class="btn small-btn bsub-tab active" data-btab="files" data-i18n="tab_files">Archivos y Carpetas</button>
+              <button class="btn small-btn bsub-tab" data-btab="bpolicy" data-i18n="tab_bpolicy">Política del Bucket</button>
+              <button class="btn small-btn bsub-tab" data-btab="brules" data-i18n="tab_brules">Reglas R/W del Bucket</button>
             </div>
           </div>
 
           <div id="btab-files">
             <div class="toolbar top-gap">
               <div class="actions">
-                <button id="obj-back-btn" class="btn">Back</button>
-                <input id="obj-filter-input" type="text" placeholder="Filter in folder...">
+                <button id="obj-back-btn" class="btn" data-i18n="back">Volver</button>
+                <input id="obj-filter-input" type="text" placeholder="Filter...">
                 <input id="new-folder-name" type="text" placeholder="folder-name">
-                <button id="create-folder-btn" class="btn">New Folder</button>
-                <button id="protect-folder-btn" class="btn role-admin">Protect Folder (Deny Write)</button>
+                <button id="create-folder-btn" class="btn" data-i18n="new_folder">Nueva Carpeta</button>
+                <button id="protect-folder-btn" class="btn role-admin" data-i18n="protect_folder">Proteger Carpeta (Denegar Escritura)</button>
               </div>
               <div class="actions">
                 <input id="upload-file-input" type="file">
-                <button id="upload-file-btn" class="btn primary">Upload File</button>
+                <button id="upload-file-btn" class="btn primary" data-i18n="upload_file">Subir Archivo</button>
               </div>
             </div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Modified</th><th>Actions</th></tr></thead>
+                <thead><tr><th data-i18n="col_name">Nombre</th><th data-i18n="col_type">Tipo</th><th data-i18n="col_size">Tamaño</th><th data-i18n="col_modified">Modificado</th><th data-i18n="col_actions">Acciones</th></tr></thead>
                 <tbody id="objects-tbody"></tbody>
               </table>
             </div>
@@ -155,19 +165,19 @@
 
           <div id="btab-bpolicy" class="hidden top-gap">
             <div class="subcard">
-              <h4>Effective Policy Summary (Plain Language)</h4>
+              <h4 data-i18n="eff_summary_title">Resumen Efectivo de Políticas (Lenguaje Plano)</h4>
               <ul id="bucket-effective-summary" class="plain-list small"></ul>
             </div>
             <div class="subcard">
-              <h4>Bucket Policy Statements (Plain Language)</h4>
+              <h4 data-i18n="bp_stmts_title">Declaraciones de Política del Bucket (Lenguaje Plano)</h4>
               <div class="table-wrap top-gap-sm">
                 <table class="table">
-                  <thead><tr><th>#</th><th>Sid</th><th>Effect</th><th>Plain-Language Description</th><th>Actions</th></tr></thead>
+                  <thead><tr><th>#</th><th>Sid</th><th>Effect</th><th>Plain-Language Description</th><th data-i18n="col_actions">Acciones</th></tr></thead>
                   <tbody id="bucket-plain-tbody"></tbody>
                 </table>
               </div>
               <div class="divider"></div>
-              <h4 id="bp-form-title">Add Bucket Policy Statement</h4>
+              <h4 id="bp-form-title" data-i18n="bp_add_title">Agregar Declaración de Política</h4>
               <div class="grid-4 top-gap-sm role-admin">
                 <select id="bp-effect"><option value="Allow">Allow</option><option value="Deny">Deny</option></select>
                 <select id="bp-level">
@@ -180,17 +190,17 @@
                 <input id="bp-cidr" type="text" placeholder="IP CIDR (optional)">
               </div>
               <div class="actions top-gap role-admin">
-                <button id="bp-add-stmt-btn" class="btn primary small-btn">+ Add / Update Statement</button>
-                <button id="bp-cancel-edit-btn" class="btn ghost small-btn hidden">Cancel Edit</button>
+                <button id="bp-add-stmt-btn" class="btn primary small-btn" data-i18n="bp_add_btn">+ Agregar / Actualizar Declaración</button>
+                <button id="bp-cancel-edit-btn" class="btn ghost small-btn hidden" data-i18n="cancel_edit">Cancelar Edición</button>
               </div>
             </div>
             <details class="top-gap">
-              <summary class="small muted" style="cursor:pointer;">Advanced: Raw Bucket Policy JSON</summary>
+              <summary class="small muted" style="cursor:pointer;" data-i18n="adv_raw_bpol">Avanzado: JSON Crudo de Política del Bucket</summary>
               <div id="bucket-policy-editor" class="top-gap-sm">
                 <textarea id="bpol-json" rows="11" spellcheck="false" placeholder="Bucket Policy JSON"></textarea>
                 <div class="actions top-gap role-admin">
-                  <button id="save-bpol-btn" class="btn primary">Save Bucket Policy</button>
-                  <button id="del-bpol-btn" class="btn danger">Delete Entire Bucket Policy</button>
+                  <button id="save-bpol-btn" class="btn primary" data-i18n="save_bpol">Guardar Política del Bucket</button>
+                  <button id="del-bpol-btn" class="btn danger" data-i18n="del_bpol">Eliminar Política Completa</button>
                 </div>
               </div>
             </details>
@@ -198,10 +208,10 @@
 
           <div id="btab-brules" class="hidden top-gap">
             <div class="subcard">
-              <h4>Active Custom R/W Rules on this Bucket</h4>
+              <h4 data-i18n="active_rw_bucket">Reglas R/W Personalizadas activas en este bucket</h4>
               <div id="bucket-rw-summary" class="small"></div>
               <div class="actions top-gap role-admin">
-                <button id="goto-rwrules-btn" class="btn primary small-btn">Manage Custom R/W Rules</button>
+                <button id="goto-rwrules-btn" class="btn primary small-btn" data-i18n="manage_rwrules">Gestionar Reglas R/W</button>
               </div>
             </div>
           </div>
@@ -211,15 +221,15 @@
       <section id="tab-iam-users" class="tab-panel hidden">
         <div class="card">
           <div class="toolbar">
-            <h3>All Active Access Keys (Root &amp; Service Accounts)</h3>
+            <h3 data-i18n="all_keys_title">Todas las Access Keys Activas (Root y Service Accounts)</h3>
             <div class="actions">
               <span id="root-ak-badge" class="badge admin"></span>
-              <button id="root-svc-create-btn" class="btn primary small-btn">New Root Access Key</button>
+              <button id="root-svc-create-btn" class="btn primary small-btn" data-i18n="new_root_key">Nueva Access Key Root</button>
             </div>
           </div>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Access Key</th><th>Parent User</th><th>Name</th><th>Type</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Access Key</th><th>Parent User</th><th data-i18n="col_name">Nombre</th><th data-i18n="col_type">Tipo</th><th data-i18n="col_actions">Acciones</th></tr></thead>
               <tbody id="all-keys-tbody"></tbody>
             </table>
           </div>
@@ -227,15 +237,15 @@
 
         <div class="split-grid">
           <div class="card">
-            <h3>MinIO S3 Users</h3>
+            <h3 data-i18n="minio_users_title">Usuarios S3 de MinIO</h3>
             <div class="inline-form" style="margin-bottom:12px;">
               <input id="iam-new-ak" type="text" placeholder="Access Key (username)">
               <input id="iam-new-sk" type="password" placeholder="Secret Key (min 8 chars)">
-              <button id="iam-create-btn" class="btn primary">Create User</button>
+              <button id="iam-create-btn" class="btn primary" data-i18n="create_user">Crear Usuario</button>
             </div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Access Key</th><th>Status</th><th>Policy</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Access Key</th><th data-i18n="col_state">Estado</th><th>Policy</th><th data-i18n="col_actions">Acciones</th></tr></thead>
                 <tbody id="iam-users-tbody"></tbody>
               </table>
             </div>
@@ -243,10 +253,10 @@
 
           <div id="svc-acc-card" class="card">
             <div class="toolbar">
-              <h3 id="svc-acc-title">User Access Keys</h3>
+              <h3 id="svc-acc-title" data-i18n="user_keys_title">Access Keys del Usuario</h3>
               <div class="actions">
                 <input id="svc-name" type="text" placeholder="Key label">
-                <button id="svc-create-btn" class="btn primary small-btn">Generate Key</button>
+                <button id="svc-create-btn" class="btn primary small-btn" data-i18n="gen_key">Generar Llave</button>
               </div>
             </div>
             <div id="svc-secret-banner" class="alert success hidden" style="margin-bottom:12px;"></div>
@@ -263,29 +273,29 @@
       <section id="tab-policies" class="tab-panel hidden">
         <div class="split-grid">
           <div class="card">
-            <h3>Saved IAM Policies</h3>
+            <h3 data-i18n="saved_policies">Políticas IAM Guardadas</h3>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Policy</th><th>Plain-Language Rules</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Policy</th><th>Plain-Language Rules</th><th data-i18n="col_actions">Acciones</th></tr></thead>
                 <tbody id="policies-tbody"></tbody>
               </table>
             </div>
             <div class="divider"></div>
-            <h4>Assign Policy to MinIO User</h4>
+            <h4 data-i18n="assign_policy_title">Asignar Política a Usuario MinIO</h4>
             <div class="inline-form">
               <select id="attach-ak"></select>
               <select id="attach-policy"></select>
-              <button id="attach-btn" class="btn primary">Assign Policy</button>
+              <button id="attach-btn" class="btn primary" data-i18n="assign_policy_btn">Asignar Política</button>
             </div>
           </div>
 
           <div class="card">
-            <h3>Guided Policy Builder</h3>
-            <label>1. Policy Name
+            <h3 data-i18n="guided_policy_title">Constructor Guiado de Políticas</h3>
+            <label><span data-i18n="policy_name_lbl">1. Nombre de Política</span>
               <input id="pol-name" type="text" placeholder="e.g. backups-readonly">
             </label>
             <div class="subcard">
-              <h4>2. Add Rule (Plain Language)</h4>
+              <h4 data-i18n="add_rule_lbl">2. Agregar Regla (Lenguaje Plano)</h4>
               <div class="grid-4">
                 <select id="rule-effect"><option value="Allow">Allow</option><option value="Deny">Deny</option></select>
                 <select id="rule-level">
@@ -299,21 +309,21 @@
                 <input id="rule-prefix" type="text" placeholder="Folder/Prefix (e.g. dd/*)">
               </div>
               <div class="actions top-gap">
-                <button id="add-plain-rule-btn" class="btn primary small-btn">+ Add Rule</button>
-                <button id="clear-plain-rules-btn" class="btn ghost small-btn">Clear Rules</button>
+                <button id="add-plain-rule-btn" class="btn primary small-btn" data-i18n="add_rule_btn">+ Agregar Regla</button>
+                <button id="clear-plain-rules-btn" class="btn ghost small-btn" data-i18n="clear_rules_btn">Limpiar Reglas</button>
               </div>
-              <div class="top-gap small"><strong>3. Policy Preview:</strong></div>
+              <div class="top-gap small"><strong data-i18n="preview_lbl">3. Vista Previa de Política:</strong></div>
               <ul id="plain-rules-list" class="plain-list"></ul>
             </div>
             <details class="top-gap">
-              <summary class="small muted" style="cursor:pointer;">Advanced: Traditional IAM Policy JSON</summary>
+              <summary class="small muted" style="cursor:pointer;" data-i18n="adv_iam_json">Avanzado: JSON Tradicional de Política IAM</summary>
               <textarea id="pol-json" class="top-gap" rows="10" spellcheck="false"></textarea>
               <div class="actions top-gap">
-                <button id="explain-json-btn" class="btn ghost small-btn">Sync JSON &rarr; Plain Preview</button>
+                <button id="explain-json-btn" class="btn ghost small-btn" data-i18n="sync_json_btn">Sincronizar JSON &rarr; Vista Plana</button>
               </div>
             </details>
             <div class="actions top-gap">
-              <button id="save-policy-btn" class="btn primary">Save IAM Policy</button>
+              <button id="save-policy-btn" class="btn primary" data-i18n="save_iam_policy">Guardar Política IAM</button>
             </div>
           </div>
         </div>
@@ -322,24 +332,24 @@
       <section id="tab-rwrules" class="tab-panel hidden">
         <div class="card">
           <div class="toolbar">
-            <h3>Seamless Read/Write Rules</h3>
+            <h3 data-i18n="rw_title">Reglas Sin Costura de Lectura/Escritura</h3>
             <div class="actions">
-              <button id="tpl-protect-folder" class="btn small-btn">Template: Protect Folder</button>
-              <button id="tpl-folder-regex" class="btn small-btn">Template: Naming Regex (535/536)</button>
-              <button id="tpl-block-ua" class="btn small-btn">Template: Block User-Agents</button>
-              <button id="tpl-block-ip" class="btn small-btn">Template: Block IP/CIDR</button>
-              <button id="tpl-allow-read" class="btn small-btn">Template: Allow Read Prefix</button>
+              <button id="tpl-protect-folder" class="btn small-btn" data-i18n="tpl_protect">Plantilla: Proteger Carpeta</button>
+              <button id="tpl-folder-regex" class="btn small-btn" data-i18n="tpl_regex">Plantilla: Regex Nombre (535/536)</button>
+              <button id="tpl-block-ua" class="btn small-btn" data-i18n="tpl_ua">Plantilla: Bloquear User-Agents</button>
+              <button id="tpl-block-ip" class="btn small-btn" data-i18n="tpl_ip">Plantilla: Bloquear IP/CIDR</button>
+              <button id="tpl-allow-read" class="btn small-btn" data-i18n="tpl_read">Plantilla: Solo Lectura Prefijo</button>
             </div>
           </div>
-          <p class="muted small">Enforced across all S3 endpoints (PutObject, Multipart, CopyObject, POST Policy) without altering S3 protocols.</p>
+          <p class="muted small" data-i18n="rw_desc">Aplicadas en todos los endpoints S3 (PutObject, Multipart, CopyObject, POST Policy) sin alterar el protocolo S3.</p>
           <div class="grid-4 top-gap">
-            <label>Rule Name
+            <label><span data-i18n="rw_rule_name">Nombre de Regla</span>
               <input id="rw-name" type="text" placeholder="e.g. Protect status/dd writes">
             </label>
-            <label>Action
+            <label><span data-i18n="rw_action">Acción</span>
               <select id="rw-effect"><option value="deny">DENY (Block)</option><option value="allow">ALLOW (Grant)</option></select>
             </label>
-            <label>Operations
+            <label><span data-i18n="rw_ops">Operaciones</span>
               <select id="rw-op">
                 <option value="write,delete">Write &amp; Delete</option>
                 <option value="write">Write Only</option>
@@ -348,31 +358,31 @@
                 <option value="read,write,delete,list">All (Read/Write/Delete/List)</option>
               </select>
             </label>
-            <label>Target Bucket
+            <label><span data-i18n="rw_bucket">Bucket Destino</span>
               <select id="rw-bucket"></select>
             </label>
           </div>
           <div class="grid-4 top-gap">
-            <label>Folder / Prefix (optional)
+            <label><span data-i18n="rw_prefix">Carpeta / Prefijo (opcional)</span>
               <input id="rw-prefix" type="text" placeholder="e.g. dd/* (empty = whole bucket)">
             </label>
-            <label>Applies to User / Principal
+            <label><span data-i18n="rw_principal">Aplica a Usuario / Principal</span>
               <select id="rw-principal-select"></select>
             </label>
-            <label>Source IP / CIDR (optional)
+            <label><span data-i18n="rw_cidr">IP / CIDR Origen (opcional)</span>
               <input id="rw-cidrs" type="text" placeholder="e.g. 10.171.20.0/24">
             </label>
             <label style="justify-content:flex-end;">
               <span style="display:flex;align-items:center;gap:8px;">
-                <input id="rw-owner" type="checkbox" checked> Enforce even on Root/Owner
+                <input id="rw-owner" type="checkbox" checked> <span data-i18n="rw_enforce_owner">Aplicar incluso a Root/Owner</span>
               </span>
             </label>
           </div>
           <div class="grid-2 top-gap">
-            <label>Key / Folder Naming Regex (optional, RE2)
+            <label><span data-i18n="rw_regex_lbl">Regex de Nombre / Carpeta (opcional, RE2)</span>
               <input id="rw-regex" type="text" placeholder="e.g. ^(535|536)[0-9]{7}(/|$)">
             </label>
-            <label>Regex Mode
+            <label><span data-i18n="rw_regex_mode_lbl">Modo Regex</span>
               <select id="rw-regex-mode">
                 <option value="forbid">Trigger when key matches regex</option>
                 <option value="require">Trigger when key does NOT match regex (Naming Enforcement)</option>
@@ -380,10 +390,10 @@
             </label>
           </div>
           <div class="grid-2 top-gap">
-            <label>User-Agents (optional, comma-separated)
+            <label><span data-i18n="rw_ua_lbl">User-Agents (opcional, separados por coma)</span>
               <input id="rw-uas" type="text" placeholder="e.g. curl, python-requests, BadBot/*">
             </label>
-            <label>User-Agent Mode
+            <label><span data-i18n="rw_ua_mode_lbl">Modo User-Agent</span>
               <select id="rw-ua-mode">
                 <option value="forbid">Trigger when User-Agent matches list (Block list)</option>
                 <option value="require">Trigger when User-Agent is NOT in list (Allowlist only)</option>
@@ -392,28 +402,28 @@
           </div>
           <div class="subcard top-gap">
             <div class="toolbar" style="margin-bottom:8px;">
-              <h4>File Types &amp; Extensions Filter (optional)</h4>
+              <h4 data-i18n="rw_ext_title">Filtro de Tipos de Archivo y Extensiones (opcional)</h4>
               <select id="rw-ext-mode" style="max-width:340px;">
                 <option value="require">Allow ONLY checked extensions (Deny all others)</option>
                 <option value="forbid">Deny checked extensions (Allow all others)</option>
               </select>
             </div>
             <div id="rw-ext-categories" class="ext-checks">
-              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="image"> Images</label>
-              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="video"> Video</label>
-              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="audio"> Audio</label>
-              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="document"> Documents</label>
-              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="archive"> Archives</label>
+              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="image"> <span data-i18n="img_cat">Imágenes</span></label>
+              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="video"> <span data-i18n="vid_cat">Video</span></label>
+              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="audio"> <span data-i18n="aud_cat">Audio</span></label>
+              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="document"> <span data-i18n="doc_cat">Documentos</span></label>
+              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="archive"> <span data-i18n="arc_cat">Comprimidos</span></label>
             </div>
             <div id="rw-ext-boxes"></div>
           </div>
           <div id="rw-live-preview" class="subcard small"></div>
           <div class="actions top-gap">
-            <button id="rw-save-btn" class="btn primary">Save R/W Rule</button>
+            <button id="rw-save-btn" class="btn primary" data-i18n="save_rw_rule">Guardar Regla R/W</button>
           </div>
         </div>
         <div class="card">
-          <h3>Active Custom R/W Rules</h3>
+          <h3 data-i18n="active_rw_rules">Reglas R/W Personalizadas Activas</h3>
           <div class="table-wrap">
             <table class="table">
               <thead><tr><th>Name</th><th>Plain-Language Summary</th><th>Status</th><th>Actions</th></tr></thead>
@@ -426,19 +436,19 @@
       <section id="tab-monitoring" class="tab-panel hidden">
         <div class="card">
           <div class="toolbar">
-            <h3>Cluster Node Runtime &amp; Peer Network</h3>
-            <button id="refresh-mon-btn" class="btn small-btn">Refresh</button>
+            <h3 data-i18n="mon_nodes_title">Runtime de Nodos y Red entre Peers</h3>
+            <button id="refresh-mon-btn" class="btn small-btn" data-i18n="refresh">Actualizar</button>
           </div>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Node</th><th>Role</th><th>CPUs</th><th>Go Mem</th><th>Uptime</th><th>Peer Network</th></tr></thead>
+              <thead><tr><th data-i18n="col_node">Nodo</th><th>Role</th><th>CPUs</th><th>Go Mem</th><th>Uptime</th><th>Peer Network</th></tr></thead>
               <tbody id="mon-nodes-tbody"></tbody>
             </table>
           </div>
         </div>
         <div class="split-grid">
           <div class="card">
-            <h3>Console Activity &amp; Sessions</h3>
+            <h3 data-i18n="mon_activity_title">Actividad y Sesiones de Consola</h3>
             <div class="table-wrap">
               <table class="table">
                 <thead><tr><th>Time</th><th>User</th><th>Role</th><th>IP</th><th>Action</th></tr></thead>
@@ -447,7 +457,7 @@
             </div>
           </div>
           <div class="card">
-            <h3>Server Logs</h3>
+            <h3 data-i18n="mon_logs_title">Logs del Servidor</h3>
             <div class="table-wrap">
               <table class="table">
                 <thead><tr><th>Time</th><th>Level</th><th>Message</th></tr></thead>
@@ -460,7 +470,7 @@
 
       <section id="tab-console-users" class="tab-panel hidden">
         <div class="card">
-          <h3>Create Console User (SUDO Only)</h3>
+          <h3 data-i18n="cu_create_title">Crear Usuario de Consola (Solo SUDO)</h3>
           <div class="grid-4">
             <label>Username <input id="cu-user" type="text" placeholder="Username"></label>
             <label>Password <input id="cu-pass" type="password" placeholder="Min 8 chars"></label>
@@ -474,11 +484,11 @@
             <label>Allowed Buckets (optional) <input id="cu-buckets" type="text" placeholder="bucket1, bucket2"></label>
           </div>
           <div class="actions top-gap">
-            <button id="cu-create-btn" class="btn primary">Create Console User</button>
+            <button id="cu-create-btn" class="btn primary" data-i18n="cu_create_btn">Crear Usuario de Consola</button>
           </div>
         </div>
         <div class="card">
-          <h3>Console Accounts &amp; Role Hierarchy</h3>
+          <h3 data-i18n="cu_list_title">Cuentas de Consola y Jerarquía de Roles</h3>
           <div class="table-wrap">
             <table class="table">
               <thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Allowed Buckets</th><th>Actions</th></tr></thead>
@@ -491,33 +501,33 @@
       <section id="tab-account" class="tab-panel hidden">
         <div class="split-grid">
           <div class="card">
-            <h3>Profile &amp; Role Privileges</h3>
+            <h3 data-i18n="acc_profile_title">Perfil y Privilegios del Rol</h3>
             <div id="account-profile-box"></div>
             <div class="divider"></div>
-            <h4>Role Capabilities</h4>
+            <h4 data-i18n="acc_caps_title">Capacidades del Rol</h4>
             <ul id="account-role-caps" class="plain-list small"></ul>
           </div>
 
           <div class="stack">
             <div class="card">
-              <h3>Session &amp; Security Posture</h3>
+              <h3 data-i18n="acc_session_title">Sesión y Postura de Seguridad</h3>
               <div id="account-session-box" class="kv-list small"></div>
             </div>
 
             <div class="card">
-              <h3>Change Console Password</h3>
+              <h3 data-i18n="acc_pass_title">Cambiar Contraseña de Consola</h3>
               <form id="own-pass-form" class="stack">
-                <label>Current Password <input id="own-curr-pass" type="password" required></label>
-                <label>New Password (min 8 chars) <input id="own-new-pass" type="password" minlength="8" required></label>
-                <div id="pass-strength-hint" class="small muted">Use at least 8 characters with mixed case, numbers, and symbols.</div>
-                <button type="submit" class="btn primary">Update Console Password</button>
+                <label><span data-i18n="acc_curr_pass">Contraseña Actual</span> <input id="own-curr-pass" type="password" required></label>
+                <label><span data-i18n="acc_new_pass">Nueva Contraseña (mín. 8 caracteres)</span> <input id="own-new-pass" type="password" minlength="8" required></label>
+                <div id="pass-strength-hint" class="small muted" data-i18n="acc_pass_hint">Usa al menos 8 caracteres combinando mayúsculas, minúsculas, números y símbolos.</div>
+                <button type="submit" class="btn primary" data-i18n="acc_pass_btn">Actualizar Contraseña</button>
               </form>
             </div>
           </div>
         </div>
 
         <div class="card">
-          <h3>My Recent Console Activity</h3>
+          <h3 data-i18n="acc_recent_title">Mi Actividad Reciente en Consola</h3>
           <div class="table-wrap">
             <table class="table">
               <thead><tr><th>Time</th><th>IP Address</th><th>Action</th><th>Detail</th></tr></thead>
@@ -528,6 +538,7 @@
       </section>
     </main>
   </div>
+  <script src="/i18n.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
