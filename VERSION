@@ -1,4 +1,4 @@
-FORK_VERSION=0.3.0-yvcruz.1
+FORK_VERSION=0.4.0-yvcruz.1
 UPSTREAM_BASE=RELEASE.2026-02-12T20-18-48Z (commit 7aac2a2c5b7c882e68c1ce017d8256be2feea27f)
 DESCRIPTION=Fork of official MinIO repository maintained by yvcruz@gitz17.uci.cu
 TARGET_PLATFORM=linux/amd64 (CentOS Stream 8)

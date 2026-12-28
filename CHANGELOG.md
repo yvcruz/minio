@@ -2,6 +2,13 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.4.0-yvcruz.1] - 2026-12-28
+
+### Added & Fixed
+- **Closed upstream Bucket Policy `Deny` bypass:** Enforced `PolicySys.IsExplicitlyDenied` on authenticated non-owner requests across `authorizeRequest`, `checkRequestAuthTypeWithACL` (`cmd/auth-handler.go`), and `PostPolicyBucketHandler` (`cmd/bucket-handlers.go`) so explicit Bucket Policy `Deny` statements (e.g., `DenyWrite_dd`, `DenyBlockedIPs`) cannot be bypassed by IAM users or POST/multipart uploads.
+- **Seamless Custom Read/Write Rules Engine (`internal/rwrules`, `cmd/rw-rules.go`):** Persisted in `.minio.sys/config/rw-rules.json`, supporting `allow`/`deny` rules by operation (`read`, `write`, `delete`, `list`), bucket, prefix/folder, principals, source CIDRs, and `enforceOnOwner` (even blocking root credentials when enabled) without modifying official S3 protocols.
+- Added **Custom R/W Rules** management tab and Plain-Language summary to `internal/adminconsole`.
+
 ## [0.3.0-yvcruz.1] - 2026-12-28
 
 ### Added & Changed

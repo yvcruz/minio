@@ -21,6 +21,7 @@ import (
 	"github.com/minio/madmin-go/v3"
 	"github.com/minio/minio/internal/adminconsole"
 	"github.com/minio/minio/internal/hash"
+	"github.com/minio/minio/internal/rwrules"
 	"github.com/minio/pkg/v3/policy"
 )
 
@@ -430,4 +431,12 @@ func (b *minioConsoleBackend) AttachPolicyToUser(ctx context.Context, accessKey,
 	}
 	_, err := globalIAMSys.PolicyDBSet(ctx, accessKey, policyName, regUser, false)
 	return err
+}
+
+func (b *minioConsoleBackend) ListRWRules(ctx context.Context) ([]rwrules.Rule, error) {
+	return globalRWRules.getRules(ctx), nil
+}
+
+func (b *minioConsoleBackend) SaveRWRules(ctx context.Context, rules []rwrules.Rule) error {
+	return globalRWRules.saveRules(ctx, rules)
 }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"time"
+
+	"github.com/minio/minio/internal/rwrules"
 )
 
 // Role defines the three-tier console RBAC hierarchy.
@@ -166,4 +168,8 @@ type Backend interface {
 	SavePolicy(ctx context.Context, name, policyJSON string) error
 	DeletePolicy(ctx context.Context, name string) error
 	AttachPolicyToUser(ctx context.Context, accessKey, policyName string) error
+
+	// Custom Seamless Read/Write Rules
+	ListRWRules(ctx context.Context) ([]rwrules.Rule, error)
+	SaveRWRules(ctx context.Context, rules []rwrules.Rule) error
 }

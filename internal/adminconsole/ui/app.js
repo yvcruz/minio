@@ -81,6 +81,7 @@
       "buckets": "Buckets & Files",
       "iam-users": "MinIO Users & Access Keys",
       "policies": "Granular Policies (Plain & JSON)",
+      "rwrules": "Custom Seamless R/W Rules",
       "console-users": "Console Users & Roles (SUDO)",
       "account": "My Account"
     };
@@ -90,6 +91,7 @@
     if (tab === "buckets") loadBuckets();
     if (tab === "iam-users") loadMinIOUsers();
     if (tab === "policies") loadPolicies();
+    if (tab === "rwrules") loadRWRules();
     if (tab === "console-users") loadConsoleUsers();
   }
 
@@ -281,6 +283,25 @@
     renderPlainRules();
   }
 
+  async function loadRWRules() {
+    try {
+      const data = await api("/api/v1/rwrules");
+      $("rw-tbody").innerHTML = (data.rules || []).map((r) => `
+        <tr>
+          <td><strong>${escapeHTML(r.name)}</strong></td>
+          <td class="small">${escapeHTML(r.plainSummary)}</td>
+          <td>${r.enabled ? "Active" : "Disabled"}</td>
+          <td><button class="btn danger small-btn rw-del" data-id="${escapeHTML(r.id)}">Delete</button></td>
+        </tr>
+      `).join("");
+      document.querySelectorAll(".rw-del").forEach((b) => b.onclick = async () => {
+        if (!confirm("Delete R/W rule?")) return;
+        await api(`/api/v1/rwrules/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" });
+        loadRWRules();
+      });
+    } catch (e) { showToast(e.message); }
+  }
+
   async function loadConsoleUsers() {
     try {
       const data = await api("/api/v1/console/users");
@@ -442,6 +463,31 @@
         method: "POST", json: { accessKey: $("attach-ak").value, policyName: $("attach-policy").value }
       });
       showToast("Policy attached");
+    } catch (e) { showToast(e.message); }
+  };
+
+  $("rw-save-btn").onclick = async () => {
+    const ops = $("rw-op").value.split(",").filter(Boolean);
+    const principals = $("rw-principals").value.split(",").map((s) => s.trim()).filter(Boolean);
+    const cidrs = $("rw-cidrs").value.split(",").map((s) => s.trim()).filter(Boolean);
+    try {
+      await api("/api/v1/rwrules", {
+        method: "POST",
+        json: {
+          name: $("rw-name").value,
+          enabled: true,
+          effect: $("rw-effect").value,
+          operations: ops,
+          bucket: $("rw-bucket").value || "*",
+          prefix: $("rw-prefix").value || "",
+          principals: principals.length ? principals : ["*"],
+          sourceCidrs: cidrs,
+          enforceOnOwner: $("rw-owner").checked
+        }
+      });
+      $("rw-name").value = "";
+      showToast("Custom R/W rule saved");
+      loadRWRules();
     } catch (e) { showToast(e.message); }
   };
 

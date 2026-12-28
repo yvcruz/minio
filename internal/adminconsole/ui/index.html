@@ -44,6 +44,7 @@
         <button class="nav-item" data-tab="buckets">Buckets &amp; Files</button>
         <button class="nav-item role-admin" data-tab="iam-users">MinIO Users &amp; Keys</button>
         <button class="nav-item role-admin" data-tab="policies">Policies (Plain &amp; JSON)</button>
+        <button class="nav-item role-admin" data-tab="rwrules">Custom R/W Rules</button>
         <button class="nav-item role-sudo" data-tab="console-users">Console Users &amp; Roles</button>
         <button class="nav-item" data-tab="account">My Account</button>
       </nav>
@@ -177,6 +178,42 @@
               <button id="save-policy-btn" class="btn primary">Save Policy</button>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section id="tab-rwrules" class="tab-panel hidden">
+        <div class="card">
+          <h3>Create Seamless Read/Write Rule (Enforced across all S3 paths)</h3>
+          <div class="grid-4">
+            <input id="rw-name" type="text" placeholder="Rule name (e.g. Protect status/dd)">
+            <select id="rw-effect"><option value="deny">DENY</option><option value="allow">ALLOW</option></select>
+            <select id="rw-op">
+              <option value="write,delete">Write &amp; Delete</option>
+              <option value="write">Write Only</option>
+              <option value="delete">Delete Only</option>
+              <option value="read">Read Only</option>
+              <option value="read,write,delete,list">All (Read/Write/Delete/List)</option>
+            </select>
+            <input id="rw-bucket" type="text" placeholder="Bucket (e.g. status or *)">
+          </div>
+          <div class="grid-4 top-gap">
+            <input id="rw-prefix" type="text" placeholder="Path/Prefix (e.g. dd/*)">
+            <input id="rw-principals" type="text" placeholder="Principals (* or accessKeys comma-sep)">
+            <input id="rw-cidrs" type="text" placeholder="Source CIDRs (optional, comma-sep)">
+            <label style="flex-direction:row;align-items:center;gap:8px;">
+              <input id="rw-owner" type="checkbox" checked> Enforce on Root/Owner
+            </label>
+          </div>
+          <div class="actions top-gap">
+            <button id="rw-save-btn" class="btn primary">Save R/W Rule</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Active Custom R/W Rules</h3>
+          <table class="table">
+            <thead><tr><th>Name</th><th>Plain-Language Rule</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="rw-tbody"></tbody>
+          </table>
         </div>
       </section>
 

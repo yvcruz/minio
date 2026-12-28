@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/minio/minio/internal/rwrules"
 )
 
 type mockBackend struct {
@@ -60,6 +62,8 @@ func (m *mockBackend) ListPolicies(context.Context) ([]PolicySummary, error)    
 func (m *mockBackend) SavePolicy(context.Context, string, string) error         { return nil }
 func (m *mockBackend) DeletePolicy(context.Context, string) error               { return nil }
 func (m *mockBackend) AttachPolicyToUser(context.Context, string, string) error { return nil }
+func (m *mockBackend) ListRWRules(context.Context) ([]rwrules.Rule, error)      { return nil, nil }
+func (m *mockBackend) SaveRWRules(context.Context, []rwrules.Rule) error        { return nil }
 
 func TestRoleHierarchyAndCSRF(t *testing.T) {
 	t.Setenv("MINIO_CONSOLE_SUDO_USER", "root-sudo")

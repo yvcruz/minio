@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/minio/minio/internal/rwrules"
 )
 
 //go:embed ui/*
@@ -77,6 +79,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/iam/policies/{name}", s.withAuth(RoleAdmin, s.handleDeletePolicy))
 	mux.HandleFunc("POST /api/v1/iam/policies/explain", s.withAuth(RoleAdmin, s.handleExplainOrBuildPolicy))
 	mux.HandleFunc("POST /api/v1/iam/policies/attach", s.withAuth(RoleAdmin, s.handleAttachPolicy))
+
+	// Custom Seamless Read/Write Rules (admin & sudo)
+	mux.HandleFunc("GET /api/v1/rwrules", s.withAuth(RoleAdmin, s.handleListRWRules))
+	mux.HandleFunc("POST /api/v1/rwrules", s.withAuth(RoleAdmin, s.handleSaveRWRule))
+	mux.HandleFunc("DELETE /api/v1/rwrules/{id}", s.withAuth(RoleAdmin, s.handleDeleteRWRule))
 
 	// Console Users & Role Hierarchy Management (SUDO ONLY)
 	mux.HandleFunc("GET /api/v1/console/users", s.withAuth(RoleSudo, s.handleListConsoleUsers))
@@ -666,6 +673,100 @@ func (s *Server) handleAttachPolicy(w http.ResponseWriter, r *http.Request, _ *s
 	}
 	if err := s.backend.AttachPolicyToUser(r.Context(), req.AccessKey, req.PolicyName); err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleListRWRules(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+	rules, err := s.backend.ListRWRules(r.Context())
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	type ruleView struct {
+		rwrules.Rule
+		PlainSummary string `json:"plainSummary"`
+	}
+	out := make([]ruleView, 0, len(rules))
+	for _, rl := range rules {
+		out = append(out, ruleView{Rule: rl, PlainSummary: rl.PlainSummary()})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"rules": out})
+}
+
+func (s *Server) handleSaveRWRule(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+	var req rwrules.Rule
+	if err := decodeJSON(r, &req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" || len(req.Operations) == 0 {
+		writeJSONError(w, http.StatusBadRequest, "rule name and at least one operation are required")
+		return
+	}
+	if req.Effect != rwrules.EffectAllow && req.Effect != rwrules.EffectDeny {
+		writeJSONError(w, http.StatusBadRequest, "effect must be allow or deny")
+		return
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rules, err := s.backend.ListRWRules(r.Context())
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	now := time.Now().UTC()
+	if req.ID == "" {
+		req.ID = randomHex(6)
+		req.CreatedAt = now
+	}
+	req.UpdatedAt = now
+	updated := false
+	for i := range rules {
+		if rules[i].ID == req.ID {
+			req.CreatedAt = rules[i].CreatedAt
+			rules[i] = req
+			updated = true
+			break
+		}
+	}
+	if !updated {
+		rules = append(rules, req)
+	}
+	if err := s.backend.SaveRWRules(r.Context(), rules); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": req.ID})
+}
+
+func (s *Server) handleDeleteRWRule(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+	id := r.PathValue("id")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rules, err := s.backend.ListRWRules(r.Context())
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	next := make([]rwrules.Rule, 0, len(rules))
+	found := false
+	for _, rl := range rules {
+		if rl.ID == id {
+			found = true
+			continue
+		}
+		next = append(next, rl)
+	}
+	if !found {
+		writeJSONError(w, http.StatusNotFound, "rule not found")
+		return
+	}
+	if err := s.backend.SaveRWRules(r.Context(), next); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})

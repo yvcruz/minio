@@ -62,6 +62,20 @@ func (sys *PolicySys) IsAllowed(args policy.BucketPolicyArgs) bool {
 	return args.IsOwner
 }
 
+// IsExplicitlyDenied checks whether any explicit Deny statement in the bucket policy matches args.
+func (sys *PolicySys) IsExplicitlyDenied(args policy.BucketPolicyArgs) bool {
+	p, err := sys.Get(args.BucketName)
+	if err != nil {
+		return false
+	}
+	for _, st := range p.Statements {
+		if st.Effect == policy.Deny && !st.IsAllowed(args) {
+			return true
+		}
+	}
+	return false
+}
+
 // NewPolicySys - creates new policy system.
 func NewPolicySys() *PolicySys {
 	return &PolicySys{}

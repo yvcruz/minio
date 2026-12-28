@@ -41,6 +41,7 @@ import (
 	xjwt "github.com/minio/minio/internal/jwt"
 	"github.com/minio/minio/internal/logger"
 	"github.com/minio/minio/internal/mcontext"
+	"github.com/minio/minio/internal/rwrules"
 	"github.com/minio/pkg/v3/policy"
 )
 
@@ -428,6 +429,14 @@ func authorizeRequest(ctx context.Context, r *http.Request, action policy.Action
 	object := reqInfo.ObjectName
 	versionID := reqInfo.VersionID
 
+	dec, denyErr := checkRWRulesAndBucketDeny(ctx, r, action, bucket, object, cred, owner)
+	if denyErr != ErrNone {
+		return denyErr
+	}
+	if dec == rwrules.DecisionAllow {
+		return ErrNone
+	}
+
 	if action != policy.ListAllMyBucketsAction && cred.AccessKey == "" {
 		// Anonymous checks are not meant for ListAllBuckets action
 		if globalPolicySys.IsAllowed(policy.BucketPolicyArgs{
@@ -751,6 +760,14 @@ func isPutActionAllowed(ctx context.Context, atype authType, bucketName, objectN
 	if action == policy.PutObjectRetentionAction &&
 		r.Header.Get(xhttp.AmzObjectLockMode) == "" &&
 		r.Header.Get(xhttp.AmzObjectLockRetainUntilDate) == "" {
+		return ErrNone
+	}
+
+	dec, denyErr := checkRWRulesAndBucketDeny(ctx, r, action, bucketName, objectName, cred, owner)
+	if denyErr != ErrNone {
+		return denyErr
+	}
+	if dec == rwrules.DecisionAllow {
 		return ErrNone
 	}
 

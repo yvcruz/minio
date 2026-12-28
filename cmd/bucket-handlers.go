@@ -62,6 +62,7 @@ import (
 	"github.com/minio/minio/internal/ioutil"
 	"github.com/minio/minio/internal/kms"
 	"github.com/minio/minio/internal/logger"
+	"github.com/minio/minio/internal/rwrules"
 	"github.com/minio/pkg/v3/policy"
 	"github.com/minio/pkg/v3/sync/errgroup"
 )
@@ -1153,37 +1154,50 @@ func (api objectAPIHandlers) PostPolicyBucketHandler(w http.ResponseWriter, r *h
 		return
 	}
 
+	var postAction policy.Action = policy.PutObjectAction
 	if len(fanOutEntries) > 0 {
-		// Once signature is validated, check if the user has
-		// explicit permissions for the user.
-		if !globalIAMSys.IsAllowed(policy.Args{
-			AccountName:     cred.AccessKey,
-			Groups:          cred.Groups,
-			Action:          policy.PutObjectFanOutAction,
-			ConditionValues: getConditionValues(r, "", cred),
-			BucketName:      bucket,
-			ObjectName:      object,
-			IsOwner:         globalActiveCred.AccessKey == cred.AccessKey,
-			Claims:          cred.Claims,
-		}) {
-			writeErrorResponse(ctx, w, errorCodes.ToAPIErr(ErrAccessDenied), r.URL)
-			return
-		}
-	} else {
-		// Once signature is validated, check if the user has
-		// explicit permissions for the user.
-		if !globalIAMSys.IsAllowed(policy.Args{
-			AccountName:     cred.AccessKey,
-			Groups:          cred.Groups,
-			Action:          policy.PutObjectAction,
-			ConditionValues: getConditionValues(r, "", cred),
-			BucketName:      bucket,
-			ObjectName:      object,
-			IsOwner:         globalActiveCred.AccessKey == cred.AccessKey,
-			Claims:          cred.Claims,
-		}) {
-			writeErrorResponse(ctx, w, errorCodes.ToAPIErr(ErrAccessDenied), r.URL)
-			return
+		postAction = policy.PutObjectFanOutAction
+	}
+	postOwner := globalActiveCred.AccessKey == cred.AccessKey
+	dec, denyErr := checkRWRulesAndBucketDeny(ctx, r, postAction, bucket, object, cred, postOwner)
+	if denyErr != ErrNone {
+		writeErrorResponse(ctx, w, errorCodes.ToAPIErr(denyErr), r.URL)
+		return
+	}
+	if dec != rwrules.DecisionAllow {
+
+		if len(fanOutEntries) > 0 {
+			// Once signature is validated, check if the user has
+			// explicit permissions for the user.
+			if !globalIAMSys.IsAllowed(policy.Args{
+				AccountName:     cred.AccessKey,
+				Groups:          cred.Groups,
+				Action:          policy.PutObjectFanOutAction,
+				ConditionValues: getConditionValues(r, "", cred),
+				BucketName:      bucket,
+				ObjectName:      object,
+				IsOwner:         globalActiveCred.AccessKey == cred.AccessKey,
+				Claims:          cred.Claims,
+			}) {
+				writeErrorResponse(ctx, w, errorCodes.ToAPIErr(ErrAccessDenied), r.URL)
+				return
+			}
+		} else {
+			// Once signature is validated, check if the user has
+			// explicit permissions for the user.
+			if !globalIAMSys.IsAllowed(policy.Args{
+				AccountName:     cred.AccessKey,
+				Groups:          cred.Groups,
+				Action:          policy.PutObjectAction,
+				ConditionValues: getConditionValues(r, "", cred),
+				BucketName:      bucket,
+				ObjectName:      object,
+				IsOwner:         globalActiveCred.AccessKey == cred.AccessKey,
+				Claims:          cred.Claims,
+			}) {
+				writeErrorResponse(ctx, w, errorCodes.ToAPIErr(ErrAccessDenied), r.URL)
+				return
+			}
 		}
 	}
 

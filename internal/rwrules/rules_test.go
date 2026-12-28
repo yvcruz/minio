@@ -1,0 +1,109 @@
+package rwrules
+
+import "testing"
+
+func TestDenyWritePrefixEvenForAuthenticatedAndOwner(t *testing.T) {
+	rules := []Rule{
+		{
+			ID:             "deny-status-dd",
+			Name:           "Protect status/dd writes",
+			Enabled:        true,
+			Effect:         EffectDeny,
+			Operations:     []Operation{OpWrite, OpDelete},
+			Bucket:         "status",
+			Prefix:         "dd/*",
+			Principals:     []string{"*"},
+			EnforceOnOwner: true,
+		},
+	}
+
+	// Authenticated IAM user trying to PutObject into status/dd/file.txt -> DENY
+	dec, _ := Evaluate(rules, EvalInput{
+		Action:    "s3:PutObject",
+		Bucket:    "status",
+		Object:    "dd/file.txt",
+		Principal: "app-user",
+		IsOwner:   false,
+	})
+	if dec != DecisionDeny {
+		t.Fatalf("expected DecisionDeny for IAM PutObject on status/dd/file.txt, got %v", dec)
+	}
+
+	// Root/Owner trying MultipartUpload into status/dd/nested/big.bin -> DENY (EnforceOnOwner=true)
+	dec, _ = Evaluate(rules, EvalInput{
+		Action:    "s3:CreateMultipartUpload",
+		Bucket:    "status",
+		Object:    "dd/nested/big.bin",
+		Principal: "minioadmin",
+		IsOwner:   true,
+	})
+	if dec != DecisionDeny {
+		t.Fatalf("expected DecisionDeny for owner CreateMultipartUpload on status/dd/, got %v", dec)
+	}
+
+	// Reading from status/dd/file.txt -> NoMatch (allowed by bucket/IAM policy)
+	dec, _ = Evaluate(rules, EvalInput{
+		Action:    "s3:GetObject",
+		Bucket:    "status",
+		Object:    "dd/file.txt",
+		Principal: "app-user",
+	})
+	if dec != DecisionNoMatch {
+		t.Fatalf("expected DecisionNoMatch for GetObject on status/dd/file.txt, got %v", dec)
+	}
+
+	// Writing to status/other/file.txt -> NoMatch
+	dec, _ = Evaluate(rules, EvalInput{
+		Action:    "s3:PutObject",
+		Bucket:    "status",
+		Object:    "other/file.txt",
+		Principal: "app-user",
+	})
+	if dec != DecisionNoMatch {
+		t.Fatalf("expected DecisionNoMatch for PutObject on status/other/file.txt, got %v", dec)
+	}
+}
+
+func TestDenyOverridesAllowAndCIDRMatch(t *testing.T) {
+	rules := []Rule{
+		{
+			ID:         "allow-status-read",
+			Name:       "Allow status read",
+			Enabled:    true,
+			Effect:     EffectAllow,
+			Operations: []Operation{OpRead},
+			Bucket:     "status",
+			Prefix:     "*",
+		},
+		{
+			ID:          "deny-blocked-cidr",
+			Name:        "Deny 10.171.20.0/24",
+			Enabled:     true,
+			Effect:      EffectDeny,
+			Operations:  []Operation{OpRead, OpWrite, OpDelete, OpList},
+			Bucket:      "status",
+			Prefix:      "*",
+			SourceCIDRs: []string{"10.171.20.0/24"},
+		},
+	}
+
+	dec, _ := Evaluate(rules, EvalInput{
+		Action:   "s3:GetObject",
+		Bucket:   "status",
+		Object:   "health.json",
+		SourceIP: "10.171.20.45:54321",
+	})
+	if dec != DecisionDeny {
+		t.Fatalf("expected DecisionDeny for blocked CIDR, got %v", dec)
+	}
+
+	dec, _ = Evaluate(rules, EvalInput{
+		Action:   "s3:GetObject",
+		Bucket:   "status",
+		Object:   "health.json",
+		SourceIP: "172.28.117.33:12345",
+	})
+	if dec != DecisionAllow {
+		t.Fatalf("expected DecisionAllow for non-blocked IP, got %v", dec)
+	}
+}
