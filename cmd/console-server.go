@@ -84,8 +84,13 @@ func initConsoleServer() (*consoleServer, error) {
 }
 
 type minioConsoleBackend struct {
-	secretOnce sync.Once
-	secret     []byte
+	secretOnce    sync.Once
+	secret        []byte
+	cacheMu       sync.Mutex
+	cachedDet     *adminconsole.ClusterDetails
+	cachedDetAt   time.Time
+	cachedUsage   DataUsageInfo
+	cachedUsageAt time.Time
 }
 
 func (b *minioConsoleBackend) SessionSecret() []byte {
@@ -124,7 +129,40 @@ func (b *minioConsoleBackend) ClusterSummary(ctx context.Context) adminconsole.C
 	}
 }
 
+func (b *minioConsoleBackend) loadUsageCached(ctx context.Context, objAPI ObjectLayer) DataUsageInfo {
+	b.cacheMu.Lock()
+	if time.Since(b.cachedUsageAt) < 15*time.Second {
+		u := b.cachedUsage
+		b.cacheMu.Unlock()
+		return u
+	}
+	b.cacheMu.Unlock()
+
+	tCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	usage, err := loadDataUsageFromBackend(tCtx, objAPI)
+	if err == nil {
+		b.cacheMu.Lock()
+		b.cachedUsage = usage
+		b.cachedUsageAt = time.Now()
+		b.cacheMu.Unlock()
+		return usage
+	}
+	b.cacheMu.Lock()
+	defer b.cacheMu.Unlock()
+	return b.cachedUsage
+}
+
 func (b *minioConsoleBackend) ClusterDetails(ctx context.Context) adminconsole.ClusterDetails {
+	b.cacheMu.Lock()
+	if b.cachedDet != nil && time.Since(b.cachedDetAt) < 10*time.Second {
+		det := *b.cachedDet
+		b.cacheMu.Unlock()
+		det.Summary = b.ClusterSummary(ctx)
+		return det
+	}
+	b.cacheMu.Unlock()
+
 	det := adminconsole.ClusterDetails{
 		Summary: b.ClusterSummary(ctx),
 	}
@@ -133,7 +171,10 @@ func (b *minioConsoleBackend) ClusterDetails(ctx context.Context) adminconsole.C
 		return det
 	}
 
-	info := getServerInfo(ctx, true, false, nil)
+	tCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+
+	info := getServerInfo(tCtx, true, false, nil)
 	for _, srv := range info.Servers {
 		node := adminconsole.NodeDetail{
 			Endpoint: srv.Endpoint,
@@ -167,14 +208,16 @@ func (b *minioConsoleBackend) ClusterDetails(ctx context.Context) adminconsole.C
 		det.Nodes = append(det.Nodes, node)
 	}
 
-	if usage, err := loadDataUsageFromBackend(ctx, objAPI); err == nil {
-		det.ObjectsCount = usage.ObjectsTotalCount
-		det.VersionsCount = usage.VersionsTotalCount
-		det.DeleteMarkers = usage.DeleteMarkersTotalCount
-	}
-	if healing, err := getAggregatedBackgroundHealState(ctx, nil); err == nil && len(healing.HealDisks) > 0 {
-		det.HealingActive = true
-	}
+	usage := b.loadUsageCached(ctx, objAPI)
+	det.ObjectsCount = usage.ObjectsTotalCount
+	det.VersionsCount = usage.VersionsTotalCount
+	det.DeleteMarkers = usage.DeleteMarkersTotalCount
+
+	b.cacheMu.Lock()
+	copyDet := det
+	b.cachedDet = &copyDet
+	b.cachedDetAt = time.Now()
+	b.cacheMu.Unlock()
 	return det
 }
 
@@ -218,7 +261,7 @@ func (b *minioConsoleBackend) ListBuckets(ctx context.Context) ([]adminconsole.B
 	if err != nil {
 		return nil, err
 	}
-	usage, _ := loadDataUsageFromBackend(ctx, objAPI)
+	usage := b.loadUsageCached(ctx, objAPI)
 	out := make([]adminconsole.BucketSummary, 0, len(buckets))
 	for _, bkt := range buckets {
 		item := adminconsole.BucketSummary{
@@ -257,13 +300,12 @@ func (b *minioConsoleBackend) GetBucketDetail(ctx context.Context, bucket string
 		Created:    info.Created,
 		Versioning: "Off",
 	}
-	if usage, err := loadDataUsageFromBackend(ctx, objAPI); err == nil {
-		if bu, ok := usage.BucketsUsage[bucket]; ok {
-			det.Size = bu.Size
-			det.ObjectsCount = bu.ObjectsCount
-			det.VersionsCount = bu.VersionsCount
-			det.DeleteMarkers = bu.DeleteMarkersCount
-		}
+	usage := b.loadUsageCached(ctx, objAPI)
+	if bu, ok := usage.BucketsUsage[bucket]; ok {
+		det.Size = bu.Size
+		det.ObjectsCount = bu.ObjectsCount
+		det.VersionsCount = bu.VersionsCount
+		det.DeleteMarkers = bu.DeleteMarkersCount
 	}
 	if globalBucketMetadataSys != nil {
 		if vc, _, err := globalBucketMetadataSys.GetVersioningConfig(bucket); err == nil && vc != nil && vc.Status != "" {
@@ -423,8 +465,36 @@ func (b *minioConsoleBackend) DeleteObject(ctx context.Context, bucket, key stri
 	if objAPI == nil {
 		return errServerNotInitialized
 	}
-	_, err := objAPI.DeleteObject(ctx, bucket, key, ObjectOptions{})
-	return err
+	if !strings.HasSuffix(key, "/") {
+		_, err := objAPI.DeleteObject(ctx, bucket, key, ObjectOptions{})
+		return err
+	}
+
+	// Folder prefix deletion: delete all objects under the prefix and any folder marker.
+	deletedAny := false
+	marker := ""
+	for {
+		res, err := objAPI.ListObjects(ctx, bucket, key, marker, "", 1000)
+		if err != nil {
+			return err
+		}
+		for _, obj := range res.Objects {
+			if _, derr := objAPI.DeleteObject(ctx, bucket, obj.Name, ObjectOptions{}); derr != nil {
+				return derr
+			}
+			deletedAny = true
+		}
+		if !res.IsTruncated || res.NextMarker == "" {
+			break
+		}
+		marker = res.NextMarker
+	}
+	if _, err := objAPI.DeleteObject(ctx, bucket, key, ObjectOptions{}); err == nil {
+		deletedAny = true
+	} else if !deletedAny {
+		return err
+	}
+	return nil
 }
 
 func (b *minioConsoleBackend) ListMinIOUsers(ctx context.Context) ([]adminconsole.MinIOUserSummary, error) {
@@ -576,9 +646,18 @@ func (b *minioConsoleBackend) GetServerLogs(ctx context.Context, limit int) ([]a
 			if !ok {
 				return entries, nil
 			}
-			msg := li.Message
+			msg := strings.TrimSpace(li.Message)
 			if msg == "" {
-				msg = li.Entry.Message
+				msg = strings.TrimSpace(li.Entry.Message)
+			}
+			if msg == "" && li.Entry.Trace != nil {
+				msg = strings.TrimSpace(li.Entry.Trace.Message)
+			}
+			if msg == "" && li.Entry.API != nil && li.Entry.API.Name != "" {
+				msg = li.Entry.API.Name
+			}
+			if msg == "" {
+				continue
 			}
 			entries = append(entries, adminconsole.ServerLogEntry{
 				Time:    li.Time.Format(time.RFC3339),

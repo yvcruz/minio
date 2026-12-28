@@ -2,6 +2,14 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.4.3-yvcruz.1] - 2026-12-28
+
+### Fixed & Improved
+- **Fast Cluster Overview & Monitoring:** Added 10s/15s TTL caching and 3s/4s timeouts for `ClusterDetails` and `loadDataUsageFromBackend` in `cmd/console-server.go`, and split `loadOverview()` so `ForkVersion`, `ReleaseTag`, and bucket counts render immediately while node/drive telemetry loads asynchronously.
+- **Recursive Folder Deletion:** Fixed `DeleteObject` in `cmd/console-server.go` for virtual folder prefixes (`strings.HasSuffix(key, "/")`) so deleting a folder removes all nested objects under the prefix instead of failing with `Object not found`.
+- **Server Logs & Console Activity:** Fixed empty log rows in `GetServerLogs` by extracting `li.Entry.Error.Message` / `li.Entry.API.Name` and skipping empty entries, and recorded bucket/policy/object/rule mutations in `ConsoleActivity`.
+- **Intuitive Bucket Policy Navigation:** Added `Files & Folders` | `Bucket Policy` | `Bucket R/W Rules` sub-tabs inside the bucket view (plus direct `Policy` button in the bucket list) with Plain-Language statements and a visual statement builder (`Allow`/`Deny`, `Read`/`Write`/`All`, prefix, IP CIDR).
+
 ## [0.4.2-yvcruz.1] - 2026-12-28
 
 ### Added & Fixed

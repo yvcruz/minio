@@ -385,7 +385,7 @@ func (s *Server) handleBucketDetails(w http.ResponseWriter, r *http.Request, _ *
 	writeJSON(w, http.StatusOK, det)
 }
 
-func (s *Server) handleSetBucketPolicy(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+func (s *Server) handleSetBucketPolicy(w http.ResponseWriter, r *http.Request, _ *sessionClaims, user *ConsoleUser) {
 	bucket := r.PathValue("bucket")
 	var req struct {
 		PolicyJSON string `json:"policyJson"`
@@ -398,15 +398,17 @@ func (s *Server) handleSetBucketPolicy(w http.ResponseWriter, r *http.Request, _
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.recordActivity(user.Username, user.Role, r.RemoteAddr, "set-bucket-policy", bucket)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-func (s *Server) handleDeleteBucketPolicy(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+func (s *Server) handleDeleteBucketPolicy(w http.ResponseWriter, r *http.Request, _ *sessionClaims, user *ConsoleUser) {
 	bucket := r.PathValue("bucket")
 	if err := s.backend.DeleteBucketPolicy(r.Context(), bucket); err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.recordActivity(user.Username, user.Role, r.RemoteAddr, "delete-bucket-policy", bucket)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -437,7 +439,7 @@ func (s *Server) handleListBuckets(w http.ResponseWriter, r *http.Request, _ *se
 	writeJSON(w, http.StatusOK, map[string]any{"buckets": filtered})
 }
 
-func (s *Server) handleCreateBucket(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+func (s *Server) handleCreateBucket(w http.ResponseWriter, r *http.Request, _ *sessionClaims, user *ConsoleUser) {
 	var req struct {
 		Name string `json:"name"`
 	}
@@ -449,15 +451,17 @@ func (s *Server) handleCreateBucket(w http.ResponseWriter, r *http.Request, _ *s
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.recordActivity(user.Username, user.Role, r.RemoteAddr, "create-bucket", strings.TrimSpace(req.Name))
 	writeJSON(w, http.StatusCreated, map[string]bool{"ok": true})
 }
 
-func (s *Server) handleDeleteBucket(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+func (s *Server) handleDeleteBucket(w http.ResponseWriter, r *http.Request, _ *sessionClaims, user *ConsoleUser) {
 	bucket := r.PathValue("bucket")
 	if err := s.backend.DeleteBucket(r.Context(), bucket); err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.recordActivity(user.Username, user.Role, r.RemoteAddr, "delete-bucket", bucket)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -573,6 +577,7 @@ func (s *Server) handleDeleteObject(w http.ResponseWriter, r *http.Request, _ *s
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.recordActivity(user.Username, user.Role, r.RemoteAddr, "delete-object", bucket+"/"+key)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -787,7 +792,7 @@ func (s *Server) handleListRWRules(w http.ResponseWriter, r *http.Request, _ *se
 	writeJSON(w, http.StatusOK, map[string]any{"rules": out})
 }
 
-func (s *Server) handleSaveRWRule(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
+func (s *Server) handleSaveRWRule(w http.ResponseWriter, r *http.Request, _ *sessionClaims, user *ConsoleUser) {
 	var req rwrules.Rule
 	if err := decodeJSON(r, &req); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid request body")
@@ -832,6 +837,7 @@ func (s *Server) handleSaveRWRule(w http.ResponseWriter, r *http.Request, _ *ses
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	s.recordActivity(user.Username, user.Role, r.RemoteAddr, "save-rw-rule", req.Name)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": req.ID})
 }
 

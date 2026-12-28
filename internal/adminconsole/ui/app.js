@@ -112,33 +112,39 @@
 
   async function loadOverview() {
     try {
-      const det = await api("/api/v1/cluster/details");
-      const info = det.summary || {};
+      const info = await api("/api/v1/cluster/info");
       $("fork-version-badge").textContent = `v${info.forkVersion || ""}`;
-      const cards = [
-        ["Fork Version", info.forkVersion],
-        ["Release Tag", info.releaseTag],
-        ["Capacity Used", `${formatBytes(det.usedCapacity)} / ${formatBytes(det.totalCapacity)}`],
-        ["Drives", `${det.onlineDrives} online / ${det.offlineDrives} offline`],
-        ["Objects / Versions", `${det.objectsCount} / ${det.versionsCount} (del: ${det.deleteMarkers})`],
-        ["Buckets", info.bucketCount],
-        ["Healing", det.healingActive ? "Active" : "Idle"],
-        ["Commit ID", (info.commitId || "").slice(0, 12)]
-      ];
-      $("cluster-cards").innerHTML = cards.map(([k, v]) =>
-        `<div class="stat-card"><div class="stat-label">${escapeHTML(k)}</div><div class="stat-value">${escapeHTML(v)}</div></div>`
-      ).join("");
-      $("nodes-tbody").innerHTML = (det.nodes || []).map((n) => `
-        <tr>
-          <td><strong>${escapeHTML(n.endpoint)}</strong></td>
-          <td><span class="badge ${n.state === "online" ? "standard-user" : "sudo"}">${escapeHTML(n.state)}</span></td>
-          <td class="small">${escapeHTML(n.version || "-")}</td>
-          <td>${n.drivesOk}/${n.drivesTotal} OK</td>
-          <td class="small">${(n.drives || []).map((d) =>
-            `${escapeHTML(d.path)} (${escapeHTML(d.state)}, ${formatBytes(d.usedSpace)}/${formatBytes(d.totalSpace)})`
-          ).join("<br>")}</td>
-        </tr>
-      `).join("");
+      const renderCards = (det) => {
+        const cards = [
+          ["Fork Version", info.forkVersion],
+          ["Release Tag", info.releaseTag],
+          ["Buckets", info.bucketCount],
+          ["Storage Layer", info.objectLayerOk ? "Online" : "Initializing"],
+          ["Capacity Used", det ? `${formatBytes(det.usedCapacity)} / ${formatBytes(det.totalCapacity)}` : "Loading..."],
+          ["Drives", det ? `${det.onlineDrives} online / ${det.offlineDrives} offline` : "Loading..."],
+          ["Objects / Versions", det ? `${det.objectsCount} / ${det.versionsCount}` : "Loading..."],
+          ["Commit ID", (info.commitId || "").slice(0, 12)]
+        ];
+        $("cluster-cards").innerHTML = cards.map(([k, v]) =>
+          `<div class="stat-card"><div class="stat-label">${escapeHTML(k)}</div><div class="stat-value">${escapeHTML(v)}</div></div>`
+        ).join("");
+      };
+      renderCards(null);
+
+      api("/api/v1/cluster/details").then((det) => {
+        renderCards(det);
+        $("nodes-tbody").innerHTML = (det.nodes || []).map((n) => `
+          <tr>
+            <td><strong>${escapeHTML(n.endpoint)}</strong></td>
+            <td><span class="badge ${n.state === "online" ? "standard-user" : "sudo"}">${escapeHTML(n.state)}</span></td>
+            <td class="small">${escapeHTML(n.version || "-")}</td>
+            <td>${n.drivesOk}/${n.drivesTotal} OK</td>
+            <td class="small">${(n.drives || []).map((d) =>
+              `${escapeHTML(d.path)} (${escapeHTML(d.state)}, ${formatBytes(d.usedSpace)}/${formatBytes(d.totalSpace)})`
+            ).join("<br>")}</td>
+          </tr>
+        `).join("");
+      }).catch((e) => showToast(e.message));
     } catch (e) { showToast(e.message); }
   }
 
@@ -161,13 +167,22 @@
           <td class="muted small">${escapeHTML(new Date(b.created).toLocaleString())}</td>
           <td class="actions">
             <button class="btn small-btn open-bucket" data-bucket="${escapeHTML(b.name)}">Explore</button>
+            <button class="btn small-btn open-bpol" data-bucket="${escapeHTML(b.name)}">Policy</button>
             ${isAdmin ? `<button class="btn danger small-btn del-bucket" data-bucket="${escapeHTML(b.name)}">Delete</button>` : ""}
           </td>
         </tr>
       `).join("");
-      document.querySelectorAll(".open-bucket").forEach((el) => el.onclick = () => openBucket(el.dataset.bucket, ""));
+      document.querySelectorAll(".open-bucket").forEach((el) => el.onclick = () => { switchBucketSubTab("files"); openBucket(el.dataset.bucket, ""); });
+      document.querySelectorAll(".open-bpol").forEach((el) => el.onclick = () => { switchBucketSubTab("bpolicy"); openBucket(el.dataset.bucket, ""); });
       document.querySelectorAll(".del-bucket").forEach((el) => el.onclick = () => deleteBucket(el.dataset.bucket));
     } catch (e) { showToast(e.message); }
+  }
+
+  function switchBucketSubTab(btab) {
+    document.querySelectorAll(".bsub-tab").forEach((b) => b.classList.toggle("active", b.dataset.btab === btab));
+    ["files", "bpolicy", "brules"].forEach((t) => {
+      $(`btab-${t}`).classList.toggle("hidden", t !== btab);
+    });
   }
 
   async function loadBucketInspector(bucket) {
@@ -182,11 +197,14 @@
       ];
       $("bucket-meta-badges").innerHTML = badges.map((b) => `<span class="badge">${escapeHTML(b)}</span>`).join("");
       $("bpol-json").value = det.policyJson || "";
-      const bpolLines = (det.plainRules || []).map((r) => `<li><strong>[Bucket Policy]</strong> ${escapeHTML(r.summary)}</li>`);
-      const rwLines = (det.matchingRwRules || []).map((s) => `<li><strong>[Custom R/W Rule]</strong> ${escapeHTML(s)}</li>`);
-      $("bucket-plain-summary").innerHTML = (bpolLines.length || rwLines.length)
-        ? `<ul class="plain-list">${bpolLines.concat(rwLines).join("")}</ul>`
-        : `<span class="muted">No bucket policy or custom R/W rules active on this bucket.</span>`;
+      const bpolLines = (det.plainRules || []).map((r) => `<li><span class="badge ${r.effect === "Deny" ? "sudo" : "standard-user"}">${escapeHTML(r.effect)}</span> ${escapeHTML(r.summary)}</li>`);
+      $("bucket-plain-summary").innerHTML = bpolLines.length
+        ? `<ul class="plain-list">${bpolLines.join("")}</ul>`
+        : `<span class="muted">No bucket policy statements defined on this bucket.</span>`;
+      const rwLines = (det.matchingRwRules || []).map((s) => `<li>${escapeHTML(s)}</li>`);
+      $("bucket-rw-summary").innerHTML = rwLines.length
+        ? `<ul class="plain-list">${rwLines.join("")}</ul>`
+        : `<span class="muted">No custom R/W rules matching this bucket yet.</span>`;
     } catch (e) { showToast(e.message); }
   }
 
@@ -470,8 +488,44 @@
     setLoggedOut();
   };
 
-  $("toggle-bpol-btn").onclick = () => {
-    $("bucket-policy-editor").classList.toggle("hidden");
+  document.querySelectorAll(".bsub-tab").forEach((b) => {
+    b.onclick = () => switchBucketSubTab(b.dataset.btab);
+  });
+
+  $("goto-rwrules-btn").onclick = () => switchTab("rwrules");
+
+  $("bp-add-stmt-btn").onclick = () => {
+    let doc = { Version: "2012-10-17", Statement: [] };
+    const raw = $("bpol-json").value.trim();
+    if (raw) {
+      try { doc = JSON.parse(raw); } catch (e) { showToast("Invalid existing JSON"); return; }
+      if (!Array.isArray(doc.Statement)) doc.Statement = [];
+    }
+    const level = $("bp-level").value;
+    const actionsMap = {
+      read: ["s3:GetObject"],
+      write: ["s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
+      readwrite: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"],
+      all: ["s3:*"]
+    };
+    let pfx = ($("bp-prefix").value || "*").replace(/^\/+/, "");
+    const res = pfx === "*" || pfx === ""
+      ? [`arn:aws:s3:::${state.currentBucket}`, `arn:aws:s3:::${state.currentBucket}/*`]
+      : [`arn:aws:s3:::${state.currentBucket}/${pfx}`];
+    const stmt = {
+      Sid: `Rule_${Date.now()}`,
+      Effect: $("bp-effect").value,
+      Principal: { AWS: ["*"] },
+      Action: actionsMap[level] || ["s3:GetObject"],
+      Resource: res
+    };
+    const cidr = $("bp-cidr").value.trim();
+    if (cidr) {
+      stmt.Condition = { IpAddress: { "aws:SourceIp": [cidr] } };
+    }
+    doc.Statement.push(stmt);
+    $("bpol-json").value = JSON.stringify(doc, null, 2);
+    showToast("Statement added to JSON (click Save Bucket Policy to apply)");
   };
 
   $("save-bpol-btn").onclick = async () => {

@@ -87,38 +87,73 @@
           </table>
         </div>
         <div id="objects-card" class="card hidden">
-          <div class="subcard" id="bucket-inspector">
-            <div class="toolbar">
-              <div id="bucket-meta-badges" class="actions"></div>
-              <div class="actions role-admin">
-                <button id="protect-folder-btn" class="btn small-btn">Protect Current Folder (Deny Write)</button>
-                <button id="toggle-bpol-btn" class="btn ghost small-btn">Bucket Policy Editor</button>
+          <div class="toolbar">
+            <div id="bucket-meta-badges" class="actions"></div>
+            <div class="actions">
+              <button class="btn small-btn bsub-tab active" data-btab="files">Files &amp; Folders</button>
+              <button class="btn small-btn bsub-tab" data-btab="bpolicy">Bucket Policy</button>
+              <button class="btn small-btn bsub-tab" data-btab="brules">Bucket R/W Rules</button>
+            </div>
+          </div>
+
+          <div id="btab-files">
+            <div class="toolbar top-gap">
+              <div class="actions">
+                <button id="obj-back-btn" class="btn ghost">Back</button>
+                <input id="new-folder-name" type="text" placeholder="folder-name">
+                <button id="create-folder-btn" class="btn">New Folder</button>
+                <button id="protect-folder-btn" class="btn role-admin">Protect Folder (Deny Write)</button>
+              </div>
+              <div class="actions">
+                <input id="upload-file-input" type="file">
+                <button id="upload-file-btn" class="btn primary">Upload File</button>
               </div>
             </div>
-            <div id="bucket-plain-summary" class="small"></div>
-            <div id="bucket-policy-editor" class="hidden top-gap">
-              <textarea id="bpol-json" rows="9" spellcheck="false" placeholder="Bucket Policy JSON"></textarea>
-              <div class="actions top-gap">
-                <button id="save-bpol-btn" class="btn primary small-btn">Save Bucket Policy</button>
-                <button id="del-bpol-btn" class="btn danger small-btn">Delete Bucket Policy</button>
+            <table class="table">
+              <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Modified</th><th>Actions</th></tr></thead>
+              <tbody id="objects-tbody"></tbody>
+            </table>
+          </div>
+
+          <div id="btab-bpolicy" class="hidden top-gap">
+            <div class="subcard">
+              <h4>Plain-Language Bucket Policy Statements</h4>
+              <div id="bucket-plain-summary" class="small"></div>
+              <div class="grid-4 top-gap role-admin">
+                <select id="bp-effect"><option value="Allow">Allow</option><option value="Deny">Deny</option></select>
+                <select id="bp-level">
+                  <option value="read">Read (GetObject)</option>
+                  <option value="write">Write / Delete (Put/Delete/Abort)</option>
+                  <option value="readwrite">Read &amp; Write</option>
+                  <option value="all">All (s3:*)</option>
+                </select>
+                <input id="bp-prefix" type="text" placeholder="Path/Prefix (e.g. dd/* or *)">
+                <input id="bp-cidr" type="text" placeholder="IP CIDR (optional)">
+              </div>
+              <div class="actions top-gap role-admin">
+                <button id="bp-add-stmt-btn" class="btn">Add Statement to Policy</button>
+              </div>
+            </div>
+            <div id="bucket-policy-editor" class="top-gap">
+              <label>Bucket Policy JSON
+                <textarea id="bpol-json" rows="12" spellcheck="false" placeholder="Bucket Policy JSON"></textarea>
+              </label>
+              <div class="actions top-gap role-admin">
+                <button id="save-bpol-btn" class="btn primary">Save Bucket Policy</button>
+                <button id="del-bpol-btn" class="btn danger">Delete Bucket Policy</button>
               </div>
             </div>
           </div>
-          <div class="toolbar top-gap">
-            <div class="actions">
-              <button id="obj-back-btn" class="btn ghost">Back</button>
-              <input id="new-folder-name" type="text" placeholder="folder-name">
-              <button id="create-folder-btn" class="btn">New Folder</button>
-            </div>
-            <div class="actions">
-              <input id="upload-file-input" type="file">
-              <button id="upload-file-btn" class="btn primary">Upload File</button>
+
+          <div id="btab-brules" class="hidden top-gap">
+            <div class="subcard">
+              <h4>Active Custom R/W Rules on this Bucket</h4>
+              <div id="bucket-rw-summary" class="small"></div>
+              <div class="actions top-gap role-admin">
+                <button id="goto-rwrules-btn" class="btn primary small-btn">Manage Custom R/W Rules</button>
+              </div>
             </div>
           </div>
-          <table class="table">
-            <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Modified</th><th>Actions</th></tr></thead>
-            <tbody id="objects-tbody"></tbody>
-          </table>
         </div>
       </section>
 
