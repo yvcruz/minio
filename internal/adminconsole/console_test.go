@@ -154,3 +154,29 @@ func TestPlainPolicyRoundTrip(t *testing.T) {
 		t.Fatalf("unexpected plain summary: %+v", rules)
 	}
 }
+
+func TestExplainBucketPolicyWithConditionsAndDedup(t *testing.T) {
+	raw := `{
+		"Version": "2012-10-17",
+		"Statement": [
+			{
+				"Sid": "DenyBlockedIPs",
+				"Effect": "Deny",
+				"Principal": {"AWS": ["*"]},
+				"Action": ["s3:*"],
+				"Resource": ["arn:aws:s3:::status", "arn:aws:s3:::status/*"],
+				"Condition": {"IpAddress": {"aws:SourceIp": ["10.171.20.0/24"]}}
+			}
+		]
+	}`
+	rules, err := ExplainPolicyJSON(raw)
+	if err != nil {
+		t.Fatalf("ExplainPolicyJSON: %v", err)
+	}
+	if len(rules) != 1 {
+		t.Fatalf("expected 1 consolidated rule, got %d", len(rules))
+	}
+	if !strings.Contains(rules[0].Summary, "10.171.20.0/24") {
+		t.Fatalf("expected IP condition in summary, got %q", rules[0].Summary)
+	}
+}

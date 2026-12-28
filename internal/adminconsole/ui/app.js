@@ -10,6 +10,7 @@
     allBuckets: [],
     allEntries: [],
     plainRules: [],
+    editingStmtIdx: -1,
     selectedMinIOUser: "",
     rootAccessKey: ""
   };
@@ -230,12 +231,62 @@
       ];
       $("bucket-meta-badges").innerHTML = badges.map((b) => `<span class="badge">${escapeHTML(b)}</span>`).join("");
       $("bpol-json").value = det.policyJson || "";
-      const bpolLines = (det.plainRules || []).map((r) =>
-        `<li><span class="badge ${r.effect === "Deny" ? "sudo" : "standard-user"}">${escapeHTML(r.effect)}</span> ${escapeHTML(r.summary)}</li>`
-      );
-      $("bucket-plain-summary").innerHTML = bpolLines.length
-        ? `<ul class="plain-list">${bpolLines.join("")}</ul>`
-        : `<span class="muted">No bucket policy statements defined on this bucket.</span>`;
+      state.editingStmtIdx = -1;
+      $("bp-form-title").textContent = "Add Bucket Policy Statement";
+      $("bp-cancel-edit-btn").classList.add("hidden");
+      const isAdmin = roleRank[state.user.role] >= roleRank.admin;
+      const rules = det.plainRules || [];
+      $("bucket-plain-tbody").innerHTML = rules.map((r, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td class="mono">${escapeHTML(r.sid || "-")}</td>
+          <td><span class="badge ${r.effect === "Deny" ? "sudo" : "standard-user"}">${escapeHTML(r.effect)}</span></td>
+          <td class="small">${escapeHTML(r.summary)}</td>
+          <td class="actions">
+            ${isAdmin ? `<button class="btn small-btn bp-edit-stmt" data-idx="${idx}">Edit</button>
+            <button class="btn danger small-btn bp-del-stmt" data-idx="${idx}">Delete</button>` : `<span class="muted small">Read-only</span>`}
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="muted">No bucket policy statements defined on this bucket.</td></tr>`;
+
+      document.querySelectorAll(".bp-edit-stmt").forEach((btn) => btn.onclick = () => {
+        const idx = Number(btn.dataset.idx);
+        const r = rules[idx];
+        if (!r) return;
+        state.editingStmtIdx = idx;
+        $("bp-form-title").textContent = `Editing Statement #${idx + 1} (${r.sid || "no Sid"})`;
+        $("bp-cancel-edit-btn").classList.remove("hidden");
+        $("bp-effect").value = r.effect || "Allow";
+        $("bp-level").value = r.accessLevel === "admin" ? "all" : (["read", "write", "readwrite"].includes(r.accessLevel) ? r.accessLevel : "read");
+        $("bp-prefix").value = r.prefix || "*";
+        let cidr = "";
+        try {
+          const doc = JSON.parse($("bpol-json").value);
+          const st = doc.Statement[idx];
+          const ips = st?.Condition?.IpAddress?.["aws:SourceIp"];
+          if (Array.isArray(ips)) cidr = ips.join(", ");
+        } catch (_) {}
+        $("bp-cidr").value = cidr;
+      });
+
+      document.querySelectorAll(".bp-del-stmt").forEach((btn) => btn.onclick = async () => {
+        const idx = Number(btn.dataset.idx);
+        if (!confirm(`Delete statement #${idx + 1} from bucket ${bucket}?`)) return;
+        try {
+          const doc = JSON.parse($("bpol-json").value);
+          doc.Statement.splice(idx, 1);
+          if (doc.Statement.length === 0) {
+            await api(`/api/v1/buckets/${encodeURIComponent(bucket)}/policy`, { method: "DELETE" });
+          } else {
+            await api(`/api/v1/buckets/${encodeURIComponent(bucket)}/policy`, {
+              method: "PUT", json: { policyJson: JSON.stringify(doc, null, 2) }
+            });
+          }
+          showToast("Statement deleted", "success");
+          loadBucketInspector(bucket);
+        } catch (e) { showToast(e.message, "error"); }
+      });
+
       const rwLines = (det.matchingRwRules || []).map((s) => `<li>${escapeHTML(s)}</li>`);
       $("bucket-rw-summary").innerHTML = rwLines.length
         ? `<ul class="plain-list">${rwLines.join("")}</ul>`
@@ -661,7 +712,13 @@
 
   $("goto-rwrules-btn").onclick = () => switchTab("rwrules");
 
-  $("bp-add-stmt-btn").onclick = () => {
+  $("bp-cancel-edit-btn").onclick = () => {
+    state.editingStmtIdx = -1;
+    $("bp-form-title").textContent = "Add Bucket Policy Statement";
+    $("bp-cancel-edit-btn").classList.add("hidden");
+  };
+
+  $("bp-add-stmt-btn").onclick = async () => {
     let doc = { Version: "2012-10-17", Statement: [] };
     const raw = $("bpol-json").value.trim();
     if (raw) {
@@ -679,20 +736,33 @@
     const res = pfx === "*" || pfx === ""
       ? [`arn:aws:s3:::${state.currentBucket}`, `arn:aws:s3:::${state.currentBucket}/*`]
       : [`arn:aws:s3:::${state.currentBucket}/${pfx}`];
+    const existingSid = state.editingStmtIdx >= 0 && doc.Statement[state.editingStmtIdx]?.Sid
+      ? doc.Statement[state.editingStmtIdx].Sid
+      : `Rule_${Date.now()}`;
     const stmt = {
-      Sid: `Rule_${Date.now()}`,
+      Sid: existingSid,
       Effect: $("bp-effect").value,
       Principal: { AWS: ["*"] },
       Action: actionsMap[level] || ["s3:GetObject"],
       Resource: res
     };
-    const cidr = $("bp-cidr").value.trim();
-    if (cidr) {
-      stmt.Condition = { IpAddress: { "aws:SourceIp": [cidr] } };
+    const cidrs = $("bp-cidr").value.split(",").map((s) => s.trim()).filter(Boolean);
+    if (cidrs.length > 0) {
+      stmt.Condition = { IpAddress: { "aws:SourceIp": cidrs } };
     }
-    doc.Statement.push(stmt);
-    $("bpol-json").value = JSON.stringify(doc, null, 2);
-    showToast("Statement added (click Save Bucket Policy to apply)", "success");
+    if (state.editingStmtIdx >= 0 && state.editingStmtIdx < doc.Statement.length) {
+      doc.Statement[state.editingStmtIdx] = stmt;
+    } else {
+      doc.Statement.push(stmt);
+    }
+    const nextJSON = JSON.stringify(doc, null, 2);
+    try {
+      await api(`/api/v1/buckets/${encodeURIComponent(state.currentBucket)}/policy`, {
+        method: "PUT", json: { policyJson: nextJSON }
+      });
+      showToast(state.editingStmtIdx >= 0 ? "Statement updated" : "Statement added", "success");
+      loadBucketInspector(state.currentBucket);
+    } catch (e) { showToast(e.message, "error"); }
   };
 
   $("save-bpol-btn").onclick = async () => {

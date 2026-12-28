@@ -3,6 +3,7 @@ package adminconsole
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -12,7 +13,9 @@ type rawIAMPolicy struct {
 }
 
 type rawIAMStatement struct {
+	Sid       string `json:"Sid,omitempty"`
 	Effect    string `json:"Effect"`
+	Principal any    `json:"Principal,omitempty"`
 	Action    any    `json:"Action"`
 	Resource  any    `json:"Resource"`
 	Condition any    `json:"Condition,omitempty"`
@@ -67,7 +70,7 @@ func classifyAccessLevel(actions []string) string {
 	switch {
 	case canRead && canWrite:
 		return "readwrite"
-	case canRead && canList && !canWrite:
+	case canRead && !canWrite:
 		return "read"
 	case canWrite && !canRead:
 		return "write"
@@ -78,6 +81,63 @@ func classifyAccessLevel(actions []string) string {
 	}
 }
 
+func explainConditions(cond any) string {
+	condMap, ok := cond.(map[string]any)
+	if !ok || len(condMap) == 0 {
+		return ""
+	}
+	ops := make([]string, 0, len(condMap))
+	for op := range condMap {
+		ops = append(ops, op)
+	}
+	sort.Strings(ops)
+
+	parts := make([]string, 0, len(ops))
+	for _, op := range ops {
+		fields, ok := condMap[op].(map[string]any)
+		if !ok {
+			parts = append(parts, op)
+			continue
+		}
+		keys := make([]string, 0, len(fields))
+		for k := range fields {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			vals := strings.Join(toStringSlice(fields[k]), ", ")
+			switch {
+			case strings.EqualFold(op, "IpAddress") && strings.EqualFold(k, "aws:SourceIp"):
+				parts = append(parts, fmt.Sprintf("when source IP is in [%s]", vals))
+			case strings.EqualFold(op, "NotIpAddress") && strings.EqualFold(k, "aws:SourceIp"):
+				parts = append(parts, fmt.Sprintf("when source IP is NOT in [%s]", vals))
+			case strings.Contains(strings.ToLower(op), "not"):
+				parts = append(parts, fmt.Sprintf("when %s does not match [%s] (%s)", k, vals, op))
+			default:
+				parts = append(parts, fmt.Sprintf("when %s matches [%s] (%s)", k, vals, op))
+			}
+		}
+	}
+	return strings.Join(parts, " and ")
+}
+
+func humanActionDesc(level string, actions []string) string {
+	switch level {
+	case "admin":
+		return "all S3 operations (s3:*)"
+	case "read":
+		return fmt.Sprintf("read access (%s)", strings.Join(actions, ", "))
+	case "write":
+		return fmt.Sprintf("write/delete access (%s)", strings.Join(actions, ", "))
+	case "readwrite":
+		return fmt.Sprintf("read & write access (%s)", strings.Join(actions, ", "))
+	case "list":
+		return "bucket listing (s3:ListBucket)"
+	default:
+		return strings.Join(actions, ", ")
+	}
+}
+
 // ExplainPolicyJSON translates MinIO IAM JSON policy into plain-language rules.
 func ExplainPolicyJSON(policyJSON string) ([]PlainPolicyRule, error) {
 	var doc rawIAMPolicy
@@ -85,41 +145,58 @@ func ExplainPolicyJSON(policyJSON string) ([]PlainPolicyRule, error) {
 		return nil, err
 	}
 	rules := make([]PlainPolicyRule, 0, len(doc.Statement))
-	for _, st := range doc.Statement {
+	for idx, st := range doc.Statement {
 		actions := toStringSlice(st.Action)
 		resources := toStringSlice(st.Resource)
 		if len(resources) == 0 {
 			resources = []string{"arn:aws:s3:::*"}
 		}
 		level := classifyAccessLevel(actions)
+
+		// Consolidate resources of the same statement into a single clear target description.
+		bucket := "*"
+		prefix := ""
 		for _, res := range resources {
-			bucket, prefix := parseS3Resource(res)
-			targetDesc := "all buckets"
-			if bucket != "*" {
-				if prefix == "" || prefix == "*" {
-					targetDesc = fmt.Sprintf("bucket '%s'", bucket)
-				} else {
-					targetDesc = fmt.Sprintf("bucket '%s' under path '%s'", bucket, prefix)
-				}
+			b, p := parseS3Resource(res)
+			if b != "*" {
+				bucket = b
 			}
-			effectLabel := strings.ToUpper(st.Effect)
-			if effectLabel == "" {
-				effectLabel = "ALLOW"
+			if p != "" && (prefix == "" || p != "*") {
+				prefix = p
 			}
-			summary := fmt.Sprintf("%s %s access on %s (%s)",
-				effectLabel, level, targetDesc, strings.Join(actions, ", "))
-			if st.Condition != nil {
-				summary += " [with conditions]"
-			}
-			rules = append(rules, PlainPolicyRule{
-				Effect:      st.Effect,
-				Bucket:      bucket,
-				Prefix:      prefix,
-				AccessLevel: level,
-				Actions:     actions,
-				Summary:     summary,
-			})
 		}
+
+		targetDesc := "all buckets"
+		if bucket != "*" {
+			if prefix == "" || prefix == "*" {
+				targetDesc = fmt.Sprintf("bucket '%s'", bucket)
+			} else {
+				targetDesc = fmt.Sprintf("bucket '%s' under path '%s'", bucket, prefix)
+			}
+		}
+
+		effectVerb := "Allow"
+		if strings.EqualFold(st.Effect, "Deny") {
+			effectVerb = "Deny"
+		}
+		condText := explainConditions(st.Condition)
+		summary := fmt.Sprintf("%s %s on %s", effectVerb, humanActionDesc(level, actions), targetDesc)
+		if condText != "" {
+			summary += " " + condText
+		}
+
+		rules = append(rules, PlainPolicyRule{
+			StatementIndex: idx,
+			Sid:            st.Sid,
+			Effect:         effectVerb,
+			Bucket:         bucket,
+			Prefix:         prefix,
+			AccessLevel:    level,
+			Actions:        actions,
+			Resources:      resources,
+			ConditionsText: condText,
+			Summary:        summary,
+		})
 	}
 	return rules, nil
 }
@@ -174,7 +251,6 @@ func BuildPolicyJSONFromPlain(rules []PlainPolicyRule) (string, error) {
 					prefix += "*"
 				}
 			}
-			// Include bucket ARN when ListBucket is present, scoped object ARN for prefix.
 			resources = []string{
 				"arn:aws:s3:::" + bucket,
 				"arn:aws:s3:::" + bucket + "/" + prefix,
@@ -182,6 +258,7 @@ func BuildPolicyJSONFromPlain(rules []PlainPolicyRule) (string, error) {
 		}
 
 		stmts = append(stmts, rawIAMStatement{
+			Sid:      r.Sid,
 			Effect:   effect,
 			Action:   actions,
 			Resource: resources,

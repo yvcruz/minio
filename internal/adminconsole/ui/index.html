@@ -155,9 +155,16 @@
 
           <div id="btab-bpolicy" class="hidden top-gap">
             <div class="subcard">
-              <h4>Plain-Language Bucket Policy Statements</h4>
-              <div id="bucket-plain-summary" class="small"></div>
-              <div class="grid-4 top-gap role-admin">
+              <h4>Bucket Policy Statements (Plain Language)</h4>
+              <div class="table-wrap top-gap-sm">
+                <table class="table">
+                  <thead><tr><th>#</th><th>Sid</th><th>Effect</th><th>Plain-Language Description</th><th>Actions</th></tr></thead>
+                  <tbody id="bucket-plain-tbody"></tbody>
+                </table>
+              </div>
+              <div class="divider"></div>
+              <h4 id="bp-form-title">Add Bucket Policy Statement</h4>
+              <div class="grid-4 top-gap-sm role-admin">
                 <select id="bp-effect"><option value="Allow">Allow</option><option value="Deny">Deny</option></select>
                 <select id="bp-level">
                   <option value="read">Read (GetObject)</option>
@@ -169,18 +176,20 @@
                 <input id="bp-cidr" type="text" placeholder="IP CIDR (optional)">
               </div>
               <div class="actions top-gap role-admin">
-                <button id="bp-add-stmt-btn" class="btn primary small-btn">+ Add Statement to Policy</button>
+                <button id="bp-add-stmt-btn" class="btn primary small-btn">+ Add / Update Statement</button>
+                <button id="bp-cancel-edit-btn" class="btn ghost small-btn hidden">Cancel Edit</button>
               </div>
             </div>
-            <div id="bucket-policy-editor" class="top-gap">
-              <label>Bucket Policy JSON
+            <details class="top-gap">
+              <summary class="small muted" style="cursor:pointer;">Advanced: Raw Bucket Policy JSON</summary>
+              <div id="bucket-policy-editor" class="top-gap-sm">
                 <textarea id="bpol-json" rows="11" spellcheck="false" placeholder="Bucket Policy JSON"></textarea>
-              </label>
-              <div class="actions top-gap role-admin">
-                <button id="save-bpol-btn" class="btn primary">Save Bucket Policy</button>
-                <button id="del-bpol-btn" class="btn danger">Delete Bucket Policy</button>
+                <div class="actions top-gap role-admin">
+                  <button id="save-bpol-btn" class="btn primary">Save Bucket Policy</button>
+                  <button id="del-bpol-btn" class="btn danger">Delete Entire Bucket Policy</button>
+                </div>
               </div>
-            </div>
+            </details>
           </div>
 
           <div id="btab-brules" class="hidden top-gap">

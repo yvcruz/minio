@@ -217,12 +217,16 @@ type PolicySummary struct {
 
 // PlainPolicyRule is a human-readable representation of an IAM policy statement.
 type PlainPolicyRule struct {
-	Effect      string   `json:"effect"`      // Allow or Deny
-	Bucket      string   `json:"bucket"`      // e.g. "*" or "backups"
-	Prefix      string   `json:"prefix"`      // e.g. "" or "2026/*"
-	AccessLevel string   `json:"accessLevel"` // read, write, readwrite, list, admin, custom
-	Actions     []string `json:"actions"`
-	Summary     string   `json:"summary"`
+	StatementIndex int      `json:"statementIndex"`
+	Sid            string   `json:"sid,omitempty"`
+	Effect         string   `json:"effect"`      // Allow or Deny
+	Bucket         string   `json:"bucket"`      // e.g. "*" or "backups"
+	Prefix         string   `json:"prefix"`      // e.g. "" or "2026/*"
+	AccessLevel    string   `json:"accessLevel"` // read, write, readwrite, list, admin, custom
+	Actions        []string `json:"actions"`
+	Resources      []string `json:"resources,omitempty"`
+	ConditionsText string   `json:"conditionsText,omitempty"`
+	Summary        string   `json:"summary"`
 }
 
 // Backend abstracts MinIO internals so internal/adminconsole stays decoupled from cmd.

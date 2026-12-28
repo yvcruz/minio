@@ -2,6 +2,12 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.5.2-yvcruz.1] - 2026-12-28
+
+### Improved
+- **Human-Readable Bucket Policy Conditions & Statement Management:** Updated `ExplainPolicyJSON` (`internal/adminconsole/policy_plain.go`) to consolidate multi-resource statements (1 row per `Statement` instead of duplicate lines) and translate `Condition` blocks (e.g., `IpAddress` / `aws:SourceIp` -> `"when source IP is in [10.171.20.0/24]"`) into clear human plain language instead of `[with conditions]`.
+- Replaced static Bucket Policy list in `Buckets & Files -> Bucket Policy` with an interactive statement table supporting inline **Edit** and **Delete** per statement, plus collapsible raw JSON.
+
 ## [0.5.1-yvcruz.1] - 2026-12-28
 
 ### Added
