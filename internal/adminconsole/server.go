@@ -652,20 +652,42 @@ func (s *Server) handleCreateMinIOUser(w http.ResponseWriter, r *http.Request, _
 	writeJSON(w, http.StatusCreated, map[string]bool{"ok": true})
 }
 
-func (s *Server) handleSetMinIOUserStatus(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {
-	accessKey := r.PathValue("accessKey")
+func (s *Server) handleSetMinIOUserStatus(w http.ResponseWriter, r *http.Request, _ *sessionClaims, actor *ConsoleUser) {
+	accessKey := strings.TrimSpace(r.PathValue("accessKey"))
+	if accessKey == "" {
+		writeJSONError(w, http.StatusBadRequest, "accessKey is required")
+		return
+	}
 	var req struct {
-		Enabled bool `json:"enabled"`
+		Enabled *bool  `json:"enabled"`
+		Status  string `json:"status"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if err := s.backend.SetMinIOUserStatus(r.Context(), accessKey, req.Enabled); err != nil {
+	var enabled bool
+	switch {
+	case req.Enabled != nil:
+		enabled = *req.Enabled
+	case strings.EqualFold(req.Status, "enabled") || strings.EqualFold(req.Status, "on"):
+		enabled = true
+	case strings.EqualFold(req.Status, "disabled") || strings.EqualFold(req.Status, "off"):
+		enabled = false
+	default:
+		writeJSONError(w, http.StatusBadRequest, "enabled boolean or status is required")
+		return
+	}
+	if err := s.backend.SetMinIOUserStatus(r.Context(), accessKey, enabled); err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	action := "disable-minio-user"
+	if enabled {
+		action = "enable-minio-user"
+	}
+	s.recordActivity(actor.Username, actor.Role, r.RemoteAddr, action, accessKey)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": enabled})
 }
 
 func (s *Server) handleDeleteMinIOUser(w http.ResponseWriter, r *http.Request, _ *sessionClaims, _ *ConsoleUser) {

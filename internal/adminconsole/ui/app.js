@@ -379,35 +379,53 @@
       `).join("") || `<tr><td colspan="5" class="muted">No service account keys found (Root key active).</td></tr>`;
       document.querySelectorAll(".global-svc-del").forEach((b) => b.onclick = async () => {
         if (!confirm(`Revoke key ${b.dataset.ak}?`)) return;
-        await api(`/api/v1/iam/credentials/${encodeURIComponent(b.dataset.ak)}`, { method: "DELETE" });
-        loadMinIOUsers();
+        try {
+          await api(`/api/v1/iam/credentials/${encodeURIComponent(b.dataset.ak)}`, { method: "DELETE" });
+          showToast(`Key ${b.dataset.ak} revoked`, "success");
+          await loadMinIOUsers();
+        } catch (e) { showToast(e.message, "error"); }
       });
 
-      $("iam-users-tbody").innerHTML = (usersData.users || []).map((u) => `
+      $("iam-users-tbody").innerHTML = (usersData.users || []).map((u) => {
+        const isEnabled = u.status === "enabled" || u.status === "on";
+        const statusLabel = isEnabled ? "enabled" : "disabled";
+        return `
         <tr>
           <td><code>${escapeHTML(u.accessKey)}</code></td>
-          <td><span class="badge ${u.status === "enabled" ? "standard-user" : "sudo"}">${escapeHTML(u.status)}</span></td>
+          <td><span class="badge ${isEnabled ? "standard-user" : "sudo"}">${escapeHTML(statusLabel)}</span></td>
           <td>${escapeHTML(u.policyName || "-")}</td>
           <td class="actions">
             <button class="btn small-btn iam-keys" data-ak="${escapeHTML(u.accessKey)}">Keys</button>
-            <button class="btn small-btn iam-toggle" data-ak="${escapeHTML(u.accessKey)}" data-enabled="${u.status !== "enabled"}">
-              ${u.status === "enabled" ? "Disable" : "Enable"}
+            <button class="btn small-btn iam-toggle" data-ak="${escapeHTML(u.accessKey)}" data-enabled="${!isEnabled}">
+              ${isEnabled ? "Disable" : "Enable"}
             </button>
             <button class="btn danger small-btn iam-del" data-ak="${escapeHTML(u.accessKey)}">Delete</button>
           </td>
         </tr>
-      `).join("") || `<tr><td colspan="4" class="muted">No MinIO IAM users created yet.</td></tr>`;
+      `;
+      }).join("") || `<tr><td colspan="4" class="muted">No MinIO IAM users created yet.</td></tr>`;
       document.querySelectorAll(".iam-keys").forEach((b) => b.onclick = () => loadServiceAccounts(b.dataset.ak));
       document.querySelectorAll(".iam-toggle").forEach((b) => b.onclick = async () => {
-        await api(`/api/v1/iam/users/${encodeURIComponent(b.dataset.ak)}/status`, {
-          method: "PUT", json: { enabled: b.dataset.enabled === "true" }
-        });
-        loadMinIOUsers();
+        const nextEnabled = b.dataset.enabled === "true";
+        b.disabled = true;
+        try {
+          await api(`/api/v1/iam/users/${encodeURIComponent(b.dataset.ak)}/status`, {
+            method: "PUT", json: { enabled: nextEnabled }
+          });
+          showToast(`User ${b.dataset.ak} ${nextEnabled ? "enabled" : "disabled"}`, "success");
+          await loadMinIOUsers();
+        } catch (e) {
+          b.disabled = false;
+          showToast(e.message, "error");
+        }
       });
       document.querySelectorAll(".iam-del").forEach((b) => b.onclick = async () => {
         if (!confirm(`Delete MinIO user ${b.dataset.ak}?`)) return;
-        await api(`/api/v1/iam/users/${encodeURIComponent(b.dataset.ak)}`, { method: "DELETE" });
-        loadMinIOUsers();
+        try {
+          await api(`/api/v1/iam/users/${encodeURIComponent(b.dataset.ak)}`, { method: "DELETE" });
+          showToast(`User ${b.dataset.ak} deleted`, "success");
+          await loadMinIOUsers();
+        } catch (e) { showToast(e.message, "error"); }
       });
     } catch (e) { showToast(e.message, "error"); }
   }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -182,5 +183,85 @@ func TestExplainBucketPolicyWithConditionsAndDedup(t *testing.T) {
 	summary := SummarizeBucketPolicy("status", rules, nil)
 	if len(summary) < 2 {
 		t.Fatalf("expected consolidated summary lines, got %+v", summary)
+	}
+}
+
+type statusMockBackend struct {
+	mockBackend
+	users map[string]string
+}
+
+func (m *statusMockBackend) ListMinIOUsers(context.Context) ([]MinIOUserSummary, error) {
+	out := make([]MinIOUserSummary, 0, len(m.users))
+	for ak, st := range m.users {
+		out = append(out, MinIOUserSummary{AccessKey: ak, Status: st})
+	}
+	return out, nil
+}
+
+func (m *statusMockBackend) SetMinIOUserStatus(_ context.Context, accessKey string, enabled bool) error {
+	if _, ok := m.users[accessKey]; !ok {
+		return errors.New("user does not exist")
+	}
+	if enabled {
+		m.users[accessKey] = "enabled"
+	} else {
+		m.users[accessKey] = "disabled"
+	}
+	return nil
+}
+
+func TestSetMinIOUserStatusEndpoint(t *testing.T) {
+	t.Setenv("MINIO_CONSOLE_SUDO_USER", "root-sudo")
+	t.Setenv("MINIO_CONSOLE_SUDO_PASSWORD", "SudoPass123!")
+
+	backend := &statusMockBackend{
+		users: map[string]string{"s3user1": "enabled"},
+	}
+	srv := NewServer(backend, false)
+	h := srv.Handler()
+
+	// Login as bootstrap sudo
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"username":"root-sudo","password":"SudoPass123!"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("sudo login failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var loginResp struct {
+		CSRFToken string `json:"csrfToken"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&loginResp); err != nil {
+		t.Fatalf("decode loginResp: %v", err)
+	}
+	cookie := rec.Result().Cookies()[0]
+
+	// Disable s3user1
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/iam/users/s3user1/status", strings.NewReader(`{"enabled":false}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", loginResp.CSRFToken)
+	req.AddCookie(cookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("disable s3user1 failed: %d %s", rec.Code, rec.Body.String())
+	}
+	if backend.users["s3user1"] != "disabled" {
+		t.Fatalf("expected s3user1 to be disabled, got %q", backend.users["s3user1"])
+	}
+
+	// Re-enable s3user1
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/iam/users/s3user1/status", strings.NewReader(`{"enabled":true}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", loginResp.CSRFToken)
+	req.AddCookie(cookie)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("enable s3user1 failed: %d %s", rec.Code, rec.Body.String())
+	}
+	if backend.users["s3user1"] != "enabled" {
+		t.Fatalf("expected s3user1 to be enabled, got %q", backend.users["s3user1"])
 	}
 }

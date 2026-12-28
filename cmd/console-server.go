@@ -552,12 +552,33 @@ func (b *minioConsoleBackend) SetMinIOUserStatus(ctx context.Context, accessKey 
 	if globalIAMSys == nil || !globalIAMSys.Initialized() {
 		return errors.New("IAM subsystem not initialized")
 	}
+	accessKey = strings.TrimSpace(accessKey)
+	if accessKey == "" {
+		return errors.New("access key is required")
+	}
+	if accessKey == globalActiveCred.AccessKey {
+		return errors.New("cannot enable or disable the root user")
+	}
 	status := madmin.AccountDisabled
 	if enabled {
 		status = madmin.AccountEnabled
 	}
-	_, err := globalIAMSys.SetUserStatus(ctx, accessKey, status)
-	return err
+	updatedAt, err := globalIAMSys.SetUserStatus(ctx, accessKey, status)
+	if err != nil {
+		return err
+	}
+	replLogIf(ctx, globalSiteReplicationSys.IAMChangeHook(ctx, madmin.SRIAMItem{
+		Type: madmin.SRIAMItemIAMUser,
+		IAMUser: &madmin.SRIAMUser{
+			AccessKey:   accessKey,
+			IsDeleteReq: false,
+			UserReq: &madmin.AddOrUpdateUserReq{
+				Status: status,
+			},
+		},
+		UpdatedAt: updatedAt,
+	}))
+	return nil
 }
 
 func (b *minioConsoleBackend) DeleteMinIOUser(ctx context.Context, accessKey string) error {

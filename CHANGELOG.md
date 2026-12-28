@@ -2,6 +2,11 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.4-yvcruz.1] - 2026-12-28
+
+### Fixed
+- **MinIO S3 User Enable/Disable Toggle:** Fixed `SetMinIOUserStatus` (`cmd/console-server.go`), `handleSetMinIOUserStatus` (`internal/adminconsole/server.go`), and `.iam-toggle` / IAM action handlers (`internal/adminconsole/ui/app.js`) by normalizing `enabled`/`on` vs `disabled`/`off` status checks, rejecting empty/root access keys, propagating `globalSiteReplicationSys.IAMChangeHook`, recording console activity logs, and adding `try/catch` + toast feedback so errors are never silently swallowed. Added `TestSetMinIOUserStatusEndpoint`.
+
 ## [0.6.3-yvcruz.1] - 2026-12-28
 
 ### Changed & Added
