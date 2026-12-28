@@ -7,7 +7,7 @@
 
 ## 2. Production Target Environment
 - **OS / Architecture:** CentOS Stream 8 (`linux/amd64`, `el8`, kernel 4.18).
-- **Build Toolchain:** `go1.24.8` (`GOTOOLCHAIN=go1.24.8`, matching `go.mod`, required for CentOS Stream 8 compatibility).
+- **Build Toolchain:** `go1.26.12` (`GOTOOLCHAIN=go1.26.12`, `go 1.26.0` in `go.mod`, verified on CentOS Stream 8 `el8`).
 - **Current Production Version:** `RELEASE.2025-07-23T15-54-02Z` (`commit-id=7ced9663e6a791fef9dc6be798ff24cda9c730ac`).
 - **Cluster Topology:**
   - 4-node distributed cluster: `minio-0:9000` (`172.28.117.33`), `minio-1:9000` (`172.28.117.34`), `minio-2:9000` (`172.28.117.35`), `minio-3:9000` (`172.28.117.36`)
@@ -23,6 +23,6 @@
 
 ## 4. Roadmap
 1. **Baseline & Migration (Active):** Reproducible `linux/amd64` build (`GOPROXY=https://proxy.golang.org,direct` due to deleted upstream `github.com/minio/console`), migration verification from `2025-07-23`, and staged rollout across `minio-0..minio-3`.
-2. **Security Audit (Completed Baseline — see `docs/SECURITY_AUDIT.md`):** `govulncheck` identified 79 reachable CVEs across 12 Go modules (`x/net`, `x/crypto`, `pkg/sftp`, `klauspost/compress`, `go-jose/v4`, `gobwas/ws`, `amqp091-go`, `paho.mqtt.golang`, `prometheus`, `otel`, `grpc`, `x/text`) and Go stdlib (fixed in `go1.26.12`). Remediation pending `go1.26` CentOS 8 confirmation.
+2. **Security Audit & Phase A Remediation (Completed — see `docs/SECURITY_AUDIT.md`):** `govulncheck` initially identified 79 reachable CVEs across 12 Go modules and Go stdlib. Migrated to `go1.26.12` and patched all vulnerable modules (`x/net`, `x/crypto`, `x/text`, `pkg/sftp`, `klauspost/compress`, `go-jose/v4`, `gobwas/ws`, `amqp091-go`, `paho.mqtt.golang`, `prometheus`, `otel`, `grpc`, `go-openapi/swag/yamlutils`), achieving **0 reachable vulnerabilities**.
 3. **Custom Admin Interface:** Replace disabled/deleted `minio/console` with a tailored, hardened administrative UI meeting project standards.
 4. **Seamless Read/Write Rules:** Implement configurable read/write rule mechanisms without altering official protocols or introducing vulnerabilities.

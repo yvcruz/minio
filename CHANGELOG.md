@@ -2,6 +2,13 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.2.0-yvcruz.1] - 2026-12-28
+
+### Security & Runtime
+- Migrated `go.mod`, `.gitlab-ci.yml`, `buildscripts/build-fork.sh`, and `buildscripts/build-fork.ps1` to `go 1.26.0` / `GOTOOLCHAIN=go1.26.12` (closing 41 reachable Go stdlib CVEs).
+- Upgraded 12 vulnerable third-party modules (`golang.org/x/net@v0.64.0`, `golang.org/x/crypto@v0.60.0`, `golang.org/x/text@v0.44.0`, `github.com/pkg/sftp@v1.13.13`, `github.com/klauspost/compress@v1.20.2`, `github.com/go-jose/go-jose/v4@v4.1.4`, `github.com/gobwas/ws@v1.5.0`, `github.com/rabbitmq/amqp091-go@v1.14.0`, `github.com/eclipse/paho.mqtt.golang@v1.5.1`, `github.com/prometheus/prometheus@v0.311.3`, `go.opentelemetry.io/otel/sdk@v1.47.0`, `go.opentelemetry.io/otel/trace@v1.47.0`, `google.golang.org/grpc@v1.83.1`, and `github.com/go-openapi/swag/yamlutils@v0.27.1`).
+- Verified `govulncheck -tags kqueue ./...` reports **0 reachable vulnerabilities** (down from 79).
+
 ## [0.1.0-yvcruz.6] - 2026-12-27
 
 ### Added

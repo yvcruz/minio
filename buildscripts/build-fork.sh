@@ -8,7 +8,7 @@ OUT_DIR="${3:-build}"
 mkdir -p "${OUT_DIR}"
 
 export GOPROXY="${GOPROXY:-https://proxy.golang.org,direct}"
-export GOTOOLCHAIN="${GOTOOLCHAIN:-go1.24.8}"
+export GOTOOLCHAIN="${GOTOOLCHAIN:-go1.26.12}"
 export CGO_ENABLED=0
 export MINIO_RELEASE="${MINIO_RELEASE:-RELEASE}"
 

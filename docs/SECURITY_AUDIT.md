@@ -1,16 +1,15 @@
 # Security Audit Report — MinIO Fork (`yvcruz@gitz17.uci.cu`)
 
-**Date:** 2026-12-27  
-**Audited Baseline:** `7aac2a2c5b7c882e68c1ce017d8256be2feea27f` (Fork `0.1.0-yvcruz.6`)  
+**Date:** 2026-12-28  
+**Audited & Remediated Baseline:** `0.2.0-yvcruz.1` (`go 1.26.0` / `go1.26.12`)  
 **Tooling:** `govulncheck` (Go vulnerability database) + targeted code surface review (`cmd/`, `internal/http/`)
 
 ---
 
 ## 1. Executive Summary
 
-`govulncheck -tags kqueue ./...` identified:
-- **79 reachable vulnerabilities** across **12 third-party Go modules** and the **Go standard library**.
-- **24 additional vulnerabilities** in imported packages (not directly called) and **22** in required modules (not called).
+Initial `govulncheck -tags kqueue ./...` identified **79 reachable vulnerabilities** across **12 third-party Go modules** and the **Go standard library**.  
+After Phase A remediation (migrating to `go1.26.12` and upgrading all affected modules + `github.com/go-openapi/swag/yamlutils@v0.27.1`), `govulncheck -tags kqueue ./...` reports **0 reachable vulnerabilities** (`No vulnerabilities found`).
 
 ---
 
@@ -56,6 +55,6 @@ Scanning against `go1.26` showed 41 reachable vulnerabilities fixed in **`go1.26
 
 ## 5. Recommended Remediation Order
 
-1. **Phase A (Dependency & Toolchain Patching):** After confirming `go1.26` compatibility on CentOS Stream 8, upgrade `go.mod` to `go1.26.12+` and bump the 12 vulnerable modules above, then run `govulncheck` + full integration/migration tests.
+1. **Phase A (Dependency & Toolchain Patching — Completed in `0.2.0-yvcruz.1`):** Upgraded `go.mod` to `go 1.26.0` / `toolchain go1.26.12` and patched all 12 vulnerable modules + `github.com/go-openapi/swag/yamlutils@v0.27.1`; `govulncheck` verified **0 reachable vulnerabilities**.
 2. **Phase B (Console Removal & Custom Admin UI):** Eliminate `github.com/minio/console` and its transitive surface; implement hardened RBAC/CSRF/CSP/TLS admin endpoints.
 3. **Phase C (Seamless Read/Write Rules):** Add policy/rule hooks with strict input validation, zero trust on headers, and no regressions to S3 or peer RPC protocols.

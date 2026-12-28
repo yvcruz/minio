@@ -10,7 +10,7 @@ stages:
 
 variables:
   GOPROXY: "https://proxy.golang.org,direct"
-  GOTOOLCHAIN: "go1.24.8"
+  GOTOOLCHAIN: "go1.26.12"
   CGO_ENABLED: "0"
   MINIO_RELEASE: "RELEASE"
   TARGET_OS: "linux"

@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $env:GOPROXY = "https://proxy.golang.org,direct"
-$env:GOTOOLCHAIN = "go1.24.8"
+$env:GOTOOLCHAIN = "go1.26.12"
 $env:CGO_ENABLED = "0"
 $env:MINIO_RELEASE = "RELEASE"
 
