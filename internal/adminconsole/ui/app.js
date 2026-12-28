@@ -192,7 +192,6 @@
 
       if ($("cluster-meta-strip")) {
         $("cluster-meta-strip").innerHTML = `
-          <span><strong>Fork:</strong> v${escapeHTML(info.forkVersion || "-")}</span>
           <span><strong>Release:</strong> <span class="mono">${escapeHTML(info.releaseTag || "-")}</span></span>
           <span><strong>Commit:</strong> <code>${escapeHTML((info.commitId || "").slice(0, 12) || "-")}</code></span>
           <span><strong>${isEs() ? "Capa de almacenamiento" : "Storage layer"}:</strong> ${info.objectLayerOk ? t("state_online") : (isEs() ? "Inicializando" : "Initializing")}</span>

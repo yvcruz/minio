@@ -2,6 +2,11 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.9-yvcruz.1] - 2026-12-28
+
+### Changed
+- **Cluster Overview Metadata Strip (`internal/adminconsole/ui/app.js`):** Removed the redundant `Fork` version label from `#cluster-meta-strip` since it is already displayed in the sidebar under `MinIO Console`.
+
 ## [0.6.8-yvcruz.1] - 2026-12-28
 
 ### Improved
