@@ -390,6 +390,23 @@
               </select>
             </label>
           </div>
+          <div class="subcard top-gap">
+            <div class="toolbar" style="margin-bottom:8px;">
+              <h4>File Types &amp; Extensions Filter (optional)</h4>
+              <select id="rw-ext-mode" style="max-width:340px;">
+                <option value="require">Allow ONLY checked extensions (Deny all others)</option>
+                <option value="forbid">Deny checked extensions (Allow all others)</option>
+              </select>
+            </div>
+            <div id="rw-ext-categories" class="ext-checks">
+              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="image"> Images</label>
+              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="video"> Video</label>
+              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="audio"> Audio</label>
+              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="document"> Documents</label>
+              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="archive"> Archives</label>
+            </div>
+            <div id="rw-ext-boxes"></div>
+          </div>
           <div id="rw-live-preview" class="subcard small"></div>
           <div class="actions top-gap">
             <button id="rw-save-btn" class="btn primary">Save R/W Rule</button>

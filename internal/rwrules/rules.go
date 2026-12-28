@@ -29,22 +29,24 @@ const (
 
 // Rule defines a custom seamless read/write rule.
 type Rule struct {
-	ID             string      `json:"id"`
-	Name           string      `json:"name"`
-	Enabled        bool        `json:"enabled"`
-	Effect         Effect      `json:"effect"`
-	Operations     []Operation `json:"operations"`
-	Bucket         string      `json:"bucket"`
-	Prefix         string      `json:"prefix"`
-	KeyRegex       string      `json:"keyRegex,omitempty"`
-	KeyRegexMode   string      `json:"keyRegexMode,omitempty"` // "require" (deny if not matching) or "forbid" (match normally)
-	UserAgents     []string    `json:"userAgents,omitempty"`
-	UserAgentMode  string      `json:"userAgentMode,omitempty"` // "forbid" (default: match listed) or "require" (match when not listed)
-	Principals     []string    `json:"principals,omitempty"`
-	SourceCIDRs    []string    `json:"sourceCidrs,omitempty"`
-	EnforceOnOwner bool        `json:"enforceOnOwner"`
-	CreatedAt      time.Time   `json:"createdAt"`
-	UpdatedAt      time.Time   `json:"updatedAt"`
+	ID                string      `json:"id"`
+	Name              string      `json:"name"`
+	Enabled           bool        `json:"enabled"`
+	Effect            Effect      `json:"effect"`
+	Operations        []Operation `json:"operations"`
+	Bucket            string      `json:"bucket"`
+	Prefix            string      `json:"prefix"`
+	KeyRegex          string      `json:"keyRegex,omitempty"`
+	KeyRegexMode      string      `json:"keyRegexMode,omitempty"` // "require" (deny if not matching) or "forbid" (match normally)
+	AllowedExtensions []string    `json:"allowedExtensions,omitempty"`
+	ExtensionsMode    string      `json:"extensionsMode,omitempty"` // "require" (allow only listed) or "forbid" (deny listed)
+	UserAgents        []string    `json:"userAgents,omitempty"`
+	UserAgentMode     string      `json:"userAgentMode,omitempty"` // "forbid" (default: match listed) or "require" (match when not listed)
+	Principals        []string    `json:"principals,omitempty"`
+	SourceCIDRs       []string    `json:"sourceCidrs,omitempty"`
+	EnforceOnOwner    bool        `json:"enforceOnOwner"`
+	CreatedAt         time.Time   `json:"createdAt"`
+	UpdatedAt         time.Time   `json:"updatedAt"`
 }
 
 // Store is persisted in cluster metadata (.minio.sys/config/rw-rules.json).
@@ -139,6 +141,13 @@ func (r Rule) PlainSummary() string {
 			extra += " for User-Agent [" + strings.Join(r.UserAgents, ", ") + "]"
 		}
 	}
+	if len(r.AllowedExtensions) > 0 {
+		if r.ExtensionsMode == "require" {
+			extra += " when file extension is NOT in [" + strings.Join(r.AllowedExtensions, ", ") + "]"
+		} else {
+			extra += " for file extensions [" + strings.Join(r.AllowedExtensions, ", ") + "]"
+		}
+	}
 	if r.KeyRegex != "" {
 		if r.KeyRegexMode == "require" {
 			extra += fmt.Sprintf(" when key does NOT match regex %q", r.KeyRegex)
@@ -222,12 +231,31 @@ func ruleMatches(r Rule, reqOps []Operation, in EvalInput) bool {
 		}
 		matched := re.MatchString(target)
 		if r.KeyRegexMode == "require" {
-			// Rule triggers (e.g. DENY) when the object/folder name FAILS to match the required pattern.
-			return !matched
-		}
-		if !matched {
+			if !matched {
+				return true
+			}
+		} else if !matched {
 			return false
 		}
+	}
+	if len(r.AllowedExtensions) > 0 {
+		extMatched := extensionMatch(r.AllowedExtensions, in.Object)
+		if r.ExtensionsMode == "require" {
+			if !extMatched {
+				return true
+			}
+		} else if !extMatched {
+			return false
+		}
+	}
+	if r.KeyRegex != "" && r.KeyRegexMode == "require" && len(r.AllowedExtensions) == 0 {
+		return false
+	}
+	if len(r.AllowedExtensions) > 0 && r.ExtensionsMode == "require" && r.KeyRegex == "" {
+		return false
+	}
+	if (r.KeyRegex != "" && r.KeyRegexMode == "require") || (len(r.AllowedExtensions) > 0 && r.ExtensionsMode == "require") {
+		return false
 	}
 	return true
 }
@@ -281,6 +309,22 @@ func principalMatch(principals []string, principal string) bool {
 			return true
 		}
 		if p == principal && principal != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func extensionMatch(allowed []string, object string) bool {
+	if strings.HasSuffix(object, "/") || object == "" {
+		return false
+	}
+	ext := strings.ToLower(strings.TrimPrefix(path.Ext(object), "."))
+	if ext == "" {
+		return false
+	}
+	for _, a := range allowed {
+		if strings.ToLower(strings.TrimPrefix(strings.TrimSpace(a), ".")) == ext {
 			return true
 		}
 	}

@@ -8,7 +8,7 @@
 > Console bootstrap credentials can be set via `MINIO_CONSOLE_SUDO_USER` and `MINIO_CONSOLE_SUDO_PASSWORD` (otherwise a random initial `sudo` password is generated and logged on first startup).
 > Automated CI/CD rolling deployment to the 4-node cluster is defined in [.gitlab-ci.yml](.gitlab-ci.yml) using [buildscripts/deploy-node.sh](buildscripts/deploy-node.sh) (uses `http://172.28.117.128:3128` for external Go proxy access with `NO_PROXY` for internal hosts).
 
-> Custom seamless read/write rules (including RE2 folder/key naming regex via `KeyRegex`/`KeyRegexMode` and User-Agent blocklist/allowlist via `UserAgents`/`UserAgentMode`) and explicit Bucket Policy `Deny` enforcement for authenticated requests are documented in [CONTEXT.md](CONTEXT.md) and managed via the built-in Admin Console (`Custom R/W Rules`).
+> Custom seamless read/write rules (RE2 folder/key naming regex, file-type & extension checkbox filtering, User-Agent blocklist/allowlist, and CIDR blocking) and explicit Bucket Policy `Deny` enforcement for authenticated requests are documented in [CONTEXT.md](CONTEXT.md) and managed via the built-in Admin Console (`Custom R/W Rules`).
 
 > [!NOTE]
 > **THIS REPOSITORY IS NO LONGER MAINTAINED.**
@@ -101,7 +101,7 @@ mc admin info local
 See [Test using MinIO Client `mc`](#test-using-minio-client-mc) for more information on using the `mc` commandline tool.
 For application developers, see <https://docs.min.io/enterprise/aistor-object-store/developers/sdk/> to view MinIO SDKs for supported languages.
 
-> Custom seamless read/write rules (including RE2 folder/key naming regex via `KeyRegex`/`KeyRegexMode` and User-Agent blocklist/allowlist via `UserAgents`/`UserAgentMode`) and explicit Bucket Policy `Deny` enforcement for authenticated requests are documented in [CONTEXT.md](CONTEXT.md) and managed via the built-in Admin Console (`Custom R/W Rules`).
+> Custom seamless read/write rules (RE2 folder/key naming regex, file-type & extension checkbox filtering, User-Agent blocklist/allowlist, and CIDR blocking) and explicit Bucket Policy `Deny` enforcement for authenticated requests are documented in [CONTEXT.md](CONTEXT.md) and managed via the built-in Admin Console (`Custom R/W Rules`).
 
 > [!NOTE]
 > Production environments using compiled-from-source MinIO binaries do so at their own risk.
@@ -147,7 +147,7 @@ The Community Helm chart has instructions in the folder-level README.
 MinIO Server comes with an embedded web based object browser.
 Point your web browser to <http://127.0.0.1:9000> to ensure your server has started successfully.
 
-> Custom seamless read/write rules (including RE2 folder/key naming regex via `KeyRegex`/`KeyRegexMode` and User-Agent blocklist/allowlist via `UserAgents`/`UserAgentMode`) and explicit Bucket Policy `Deny` enforcement for authenticated requests are documented in [CONTEXT.md](CONTEXT.md) and managed via the built-in Admin Console (`Custom R/W Rules`).
+> Custom seamless read/write rules (RE2 folder/key naming regex, file-type & extension checkbox filtering, User-Agent blocklist/allowlist, and CIDR blocking) and explicit Bucket Policy `Deny` enforcement for authenticated requests are documented in [CONTEXT.md](CONTEXT.md) and managed via the built-in Admin Console (`Custom R/W Rules`).
 
 > [!NOTE]
 > MinIO runs console on random port by default, if you wish to choose a specific port use `--console-address` to pick a specific interface and port.

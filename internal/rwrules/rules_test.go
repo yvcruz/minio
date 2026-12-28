@@ -191,3 +191,47 @@ func TestUserAgentBlockRule(t *testing.T) {
 		t.Fatalf("expected legitimate User-Agent to pass, got %v", dec)
 	}
 }
+
+func TestExtensionFilterRule(t *testing.T) {
+	rules := []Rule{
+		{
+			ID:                "only-img-video",
+			Name:              "Allow only selected image and video extensions",
+			Enabled:           true,
+			Effect:            EffectDeny,
+			Operations:        []Operation{OpWrite},
+			Bucket:            "status",
+			KeyRegex:          `^(535|536)[0-9]{7}/[^/]+$`,
+			KeyRegexMode:      "require",
+			AllowedExtensions: []string{"jpg", "png", "mp4"},
+			ExtensionsMode:    "require",
+			EnforceOnOwner:    true,
+		},
+	}
+
+	// Valid folder + allowed extension -> NoMatch (allowed)
+	for _, okKey := range []string{"5355161538/pic.JPG", "5361234567/clip.mp4"} {
+		dec, _ := Evaluate(rules, EvalInput{
+			Action:  "s3:PutObject",
+			Bucket:  "status",
+			Object:  okKey,
+			IsOwner: true,
+		})
+		if dec != DecisionNoMatch {
+			t.Fatalf("expected %q to pass, got %v", okKey, dec)
+		}
+	}
+
+	// Valid folder + disallowed extension, or invalid folder + allowed extension -> DecisionDeny
+	for _, badKey := range []string{"5355161538/doc.pdf", "5355161538/gif.gif", "5375161538/pic.jpg", "5355161538/"} {
+		dec, _ := Evaluate(rules, EvalInput{
+			Action:  "s3:PutObject",
+			Bucket:  "status",
+			Object:  badKey,
+			IsOwner: true,
+		})
+		if dec != DecisionDeny {
+			t.Fatalf("expected %q to be denied, got %v", badKey, dec)
+		}
+	}
+}

@@ -501,6 +501,55 @@
     renderPlainRules();
   }
 
+  const FILE_CATEGORIES = {
+    image: { label: "Images", exts: ["jpg", "jpeg", "png", "webp", "gif", "heic", "svg", "bmp", "tiff"] },
+    video: { label: "Video", exts: ["mp4", "mov", "webm", "mkv", "avi", "flv", "m4v"] },
+    audio: { label: "Audio", exts: ["mp3", "wav", "ogg", "aac", "flac", "m4a", "opus"] },
+    document: { label: "Documents", exts: ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "json", "xml"] },
+    archive: { label: "Archives", exts: ["zip", "tar", "gz", "7z", "rar"] }
+  };
+
+  function getCheckedExtensions() {
+    return Array.from(document.querySelectorAll(".rw-ext-cb:checked")).map((cb) => cb.value);
+  }
+
+  function renderExtensionBoxes(preserveExisting = true) {
+    const prev = preserveExisting ? new Set(getCheckedExtensions()) : null;
+    const cats = Array.from(document.querySelectorAll(".rw-cat-cb:checked")).map((cb) => cb.value);
+    $("rw-ext-boxes").innerHTML = cats.map((cat) => {
+      const def = FILE_CATEGORIES[cat];
+      if (!def) return "";
+      return `
+        <div class="ext-group" data-cat="${cat}">
+          <div class="toolbar" style="margin-bottom:4px;">
+            <strong class="small">${escapeHTML(def.label)} Extensions</strong>
+            <div class="actions">
+              <button type="button" class="btn ghost small-btn ext-all" data-cat="${cat}">Select All</button>
+              <button type="button" class="btn ghost small-btn ext-none" data-cat="${cat}">Unselect All</button>
+            </div>
+          </div>
+          <div class="ext-checks">
+            ${def.exts.map((ext) => {
+              const checked = prev ? prev.has(ext) : true;
+              return `<label class="check-pill"><input type="checkbox" class="rw-ext-cb" data-cat="${cat}" value="${ext}" ${checked ? "checked" : ""}> .${ext}</label>`;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    document.querySelectorAll(".ext-all").forEach((b) => b.onclick = () => {
+      document.querySelectorAll(`.rw-ext-cb[data-cat="${b.dataset.cat}"]`).forEach((cb) => { cb.checked = true; });
+      updateRWPreview();
+    });
+    document.querySelectorAll(".ext-none").forEach((b) => b.onclick = () => {
+      document.querySelectorAll(`.rw-ext-cb[data-cat="${b.dataset.cat}"]`).forEach((cb) => { cb.checked = false; });
+      updateRWPreview();
+    });
+    document.querySelectorAll(".rw-ext-cb").forEach((cb) => cb.onchange = () => updateRWPreview());
+    updateRWPreview();
+  }
+
   function updateRWPreview() {
     const effect = ($("rw-effect").value || "deny").toUpperCase();
     const ops = $("rw-op").value;
@@ -509,9 +558,11 @@
     const principal = $("rw-principal-select").value || "*";
     const cidr = $("rw-cidrs").value ? ` from IP [${$("rw-cidrs").value}]` : "";
     const ua = $("rw-uas").value ? ($("rw-ua-mode").value === "require" ? ` if User-Agent NOT in [${$("rw-uas").value}]` : ` for User-Agent [${$("rw-uas").value}]`) : "";
+    const exts = getCheckedExtensions();
+    const extTxt = exts.length ? ($("rw-ext-mode").value === "require" ? ` if ext NOT in [${exts.join(", ")}]` : ` for ext [${exts.join(", ")}]`) : "";
     const rx = $("rw-regex").value ? ($("rw-regex-mode").value === "require" ? ` if key does NOT match ${$("rw-regex").value}` : ` matching ${$("rw-regex").value}`) : "";
     const owner = $("rw-owner").checked ? " (including Root/Owner)" : "";
-    $("rw-live-preview").innerHTML = `<strong>Rule Preview:</strong> <span class="badge ${effect === "DENY" ? "sudo" : "standard-user"}">${escapeHTML(effect)}</span> [${escapeHTML(ops)}] on <strong>${escapeHTML(bucket + prefix)}</strong> for <strong>${escapeHTML(principal)}</strong>${escapeHTML(cidr)}${escapeHTML(ua)}${escapeHTML(rx)}${escapeHTML(owner)}`;
+    $("rw-live-preview").innerHTML = `<strong>Rule Preview:</strong> <span class="badge ${effect === "DENY" ? "sudo" : "standard-user"}">${escapeHTML(effect)}</span> [${escapeHTML(ops)}] on <strong>${escapeHTML(bucket + prefix)}</strong> for <strong>${escapeHTML(principal)}</strong>${escapeHTML(cidr)}${escapeHTML(ua)}${escapeHTML(extTxt)}${escapeHTML(rx)}${escapeHTML(owner)}`;
   }
 
   async function loadRWRules() {
@@ -922,9 +973,12 @@
     if (state.rootAccessKey) loadServiceAccounts(state.rootAccessKey);
   };
 
-  ["rw-effect", "rw-op", "rw-bucket", "rw-prefix", "rw-principal-select", "rw-cidrs", "rw-uas", "rw-ua-mode", "rw-regex", "rw-regex-mode", "rw-owner"].forEach((id) => {
+  ["rw-effect", "rw-op", "rw-bucket", "rw-prefix", "rw-principal-select", "rw-cidrs", "rw-uas", "rw-ua-mode", "rw-ext-mode", "rw-regex", "rw-regex-mode", "rw-owner"].forEach((id) => {
     if ($(id)) $(id).addEventListener("input", updateRWPreview);
     if ($(id)) $(id).addEventListener("change", updateRWPreview);
+  });
+  document.querySelectorAll(".rw-cat-cb").forEach((cb) => {
+    cb.onchange = () => renderExtensionBoxes(false);
   });
 
   $("tpl-protect-folder").onclick = () => {
@@ -993,6 +1047,7 @@
     const principal = $("rw-principal-select").value || "*";
     const cidrs = $("rw-cidrs").value.split(",").map((s) => s.trim()).filter(Boolean);
     const uas = $("rw-uas").value.split(",").map((s) => s.trim()).filter(Boolean);
+    const exts = getCheckedExtensions();
     try {
       await api("/api/v1/rwrules", {
         method: "POST",
@@ -1005,6 +1060,8 @@
           prefix: $("rw-prefix").value || "",
           keyRegex: $("rw-regex").value.trim(),
           keyRegexMode: $("rw-regex-mode").value,
+          allowedExtensions: exts,
+          extensionsMode: $("rw-ext-mode").value,
           userAgents: uas,
           userAgentMode: $("rw-ua-mode").value,
           principals: [principal],

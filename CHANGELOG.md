@@ -2,6 +2,12 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.0-yvcruz.1] - 2026-12-28
+
+### Added
+- **File Type & Extension Checkbox Filtering (`internal/rwrules` & `internal/adminconsole`):** Added `AllowedExtensions` and `ExtensionsMode` (`require` allowlist vs `forbid` blocklist) to `rwrules.Rule` with `TestExtensionFilterRule` unit test.
+- Added multi-category file type checkboxes (**Images**, **Video**, **Audio**, **Documents**, **Archives**) with per-category extension checkboxes, **Select All** / **Unselect All** toggles, and `Allow ONLY checked` / `Deny checked` mode in `Custom R/W Rules` UI.
+
 ## [0.5.3-yvcruz.1] - 2026-12-28
 
 ### Added
