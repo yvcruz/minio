@@ -2,6 +2,11 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.3-yvcruz.1] - 2026-12-28
+
+### Changed & Added
+- **Streamlined Sidebar & Direct Per-Bucket R/W Rules Access:** Removed the redundant top-level `Granular Policies` sidebar item (moving IAM policy assignment into `MinIO Users & Keys`) and added a direct **`R/W Rules`** button on every bucket row in `Buckets & Files` plus **`+ Add R/W rule for this bucket`** inside `Bucket R/W Rules`.
+
 ## [0.6.2-yvcruz.1] - 2026-12-28
 
 ### Fixed

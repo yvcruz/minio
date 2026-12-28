@@ -65,9 +65,8 @@
         <button class="nav-item" data-tab="buckets" data-i18n="nav_buckets">Buckets y Archivos</button>
         <button class="nav-item role-admin" data-tab="iam-users" data-i18n="nav_iam_users">Usuarios MinIO y Llaves</button>
 
-        <div class="nav-section role-admin" data-i18n="nav_security">Seguridad y Reglas</div>
-        <button class="nav-item role-admin" data-tab="policies" data-i18n="nav_policies">Políticas Granulares</button>
-        <button class="nav-item role-admin" data-tab="rwrules" data-i18n="nav_rwrules">Reglas R/W Personalizadas</button>
+        <div class="nav-section role-admin" data-i18n="nav_security">Seguridad y reglas</div>
+        <button class="nav-item role-admin" data-tab="rwrules" data-i18n="nav_rwrules">Reglas R/W personalizadas</button>
 
         <div class="nav-section" data-i18n="nav_admin">Administración</div>
         <button class="nav-item role-sudo" data-tab="console-users" data-i18n="nav_console_users">Usuarios y Roles de Consola</button>
@@ -208,10 +207,11 @@
 
           <div id="btab-brules" class="hidden top-gap">
             <div class="subcard">
-              <h4 data-i18n="active_rw_bucket">Reglas R/W Personalizadas activas en este bucket</h4>
+              <h4 data-i18n="active_rw_bucket">Reglas R/W personalizadas activas en este bucket</h4>
               <div id="bucket-rw-summary" class="small"></div>
               <div class="actions top-gap role-admin">
-                <button id="goto-rwrules-btn" class="btn primary small-btn" data-i18n="manage_rwrules">Gestionar Reglas R/W</button>
+                <button id="add-bucket-rwrule-btn" class="btn primary small-btn" data-i18n="add_bucket_rwrule">+ Agregar regla R/W para este bucket</button>
+                <button id="goto-rwrules-btn" class="btn small-btn" data-i18n="manage_rwrules">Gestionar reglas R/W</button>
               </div>
             </div>
           </div>
@@ -265,6 +265,13 @@
                 <thead><tr><th>Access Key</th><th>Name</th><th>Type</th><th>Actions</th></tr></thead>
                 <tbody id="svc-acc-tbody"></tbody>
               </table>
+            </div>
+            <div class="divider"></div>
+            <h4 data-i18n="assign_policy_title">Asignar política a usuario MinIO</h4>
+            <div class="inline-form top-gap-sm">
+              <select id="attach-ak"></select>
+              <select id="attach-policy"></select>
+              <button id="attach-btn" class="btn primary small-btn" data-i18n="assign_policy_btn">Asignar política</button>
             </div>
           </div>
         </div>

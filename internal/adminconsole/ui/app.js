@@ -191,12 +191,14 @@
         <td class="actions">
           <button class="btn small-btn open-bucket" data-bucket="${escapeHTML(b.name)}">Explore</button>
           <button class="btn small-btn open-bpol" data-bucket="${escapeHTML(b.name)}">Policy</button>
+          <button class="btn small-btn open-brules" data-bucket="${escapeHTML(b.name)}">R/W Rules</button>
           ${isAdmin ? `<button class="btn danger small-btn del-bucket" data-bucket="${escapeHTML(b.name)}">Delete</button>` : ""}
         </td>
       </tr>
     `).join("") || `<tr><td colspan="7" class="muted">No buckets match filter.</td></tr>`;
     document.querySelectorAll(".open-bucket").forEach((el) => el.onclick = () => { switchBucketSubTab("files"); openBucket(el.dataset.bucket, ""); });
     document.querySelectorAll(".open-bpol").forEach((el) => el.onclick = () => { switchBucketSubTab("bpolicy"); openBucket(el.dataset.bucket, ""); });
+    document.querySelectorAll(".open-brules").forEach((el) => el.onclick = () => { switchBucketSubTab("brules"); openBucket(el.dataset.bucket, ""); });
     document.querySelectorAll(".del-bucket").forEach((el) => el.onclick = () => deleteBucket(el.dataset.bucket));
   }
 
@@ -352,10 +354,18 @@
 
   async function loadMinIOUsers() {
     try {
-      const [usersData, keysData] = await Promise.all([
+      const [usersData, keysData, polData] = await Promise.all([
         api("/api/v1/iam/users"),
-        api("/api/v1/iam/keys")
+        api("/api/v1/iam/keys"),
+        api("/api/v1/iam/policies").catch(() => ({ policies: [] }))
       ]);
+      const iamUsers = usersData.users || [];
+      if ($("attach-ak")) {
+        $("attach-ak").innerHTML = iamUsers.map((u) => `<option value="${escapeHTML(u.accessKey)}">${escapeHTML(u.accessKey)}</option>`).join("");
+      }
+      if ($("attach-policy")) {
+        $("attach-policy").innerHTML = (polData.policies || []).map((p) => `<option value="${escapeHTML(p.name)}">${escapeHTML(p.name)}</option>`).join("");
+      }
       state.rootAccessKey = keysData.rootAccessKey || "";
       $("root-ak-badge").textContent = `Root Key: ${state.rootAccessKey || "-"}`;
       $("all-keys-tbody").innerHTML = (keysData.serviceAccounts || []).map((c) => `
@@ -765,6 +775,15 @@
   };
 
   $("goto-rwrules-btn").onclick = () => switchTab("rwrules");
+  if ($("add-bucket-rwrule-btn")) {
+    $("add-bucket-rwrule-btn").onclick = async () => {
+      const b = state.currentBucket || "*";
+      switchTab("rwrules");
+      await populateBucketAndUserSelects();
+      $("rw-bucket").value = b;
+      updateRWPreview();
+    };
+  }
 
   $("bp-cancel-edit-btn").onclick = () => {
     state.editingStmtIdx = -1;
