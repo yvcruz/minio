@@ -38,6 +38,8 @@ type Rule struct {
 	Prefix         string      `json:"prefix"`
 	KeyRegex       string      `json:"keyRegex,omitempty"`
 	KeyRegexMode   string      `json:"keyRegexMode,omitempty"` // "require" (deny if not matching) or "forbid" (match normally)
+	UserAgents     []string    `json:"userAgents,omitempty"`
+	UserAgentMode  string      `json:"userAgentMode,omitempty"` // "forbid" (default: match listed) or "require" (match when not listed)
 	Principals     []string    `json:"principals,omitempty"`
 	SourceCIDRs    []string    `json:"sourceCidrs,omitempty"`
 	EnforceOnOwner bool        `json:"enforceOnOwner"`
@@ -59,6 +61,7 @@ type EvalInput struct {
 	Principal string // empty for anonymous
 	IsOwner   bool
 	SourceIP  string
+	UserAgent string
 }
 
 // Decision is the result of evaluating custom R/W rules.
@@ -129,6 +132,13 @@ func (r Rule) PlainSummary() string {
 	if len(r.SourceCIDRs) > 0 {
 		extra += " from IP [" + strings.Join(r.SourceCIDRs, ", ") + "]"
 	}
+	if len(r.UserAgents) > 0 {
+		if r.UserAgentMode == "require" {
+			extra += " when User-Agent is NOT in [" + strings.Join(r.UserAgents, ", ") + "]"
+		} else {
+			extra += " for User-Agent [" + strings.Join(r.UserAgents, ", ") + "]"
+		}
+	}
 	if r.KeyRegex != "" {
 		if r.KeyRegexMode == "require" {
 			extra += fmt.Sprintf(" when key does NOT match regex %q", r.KeyRegex)
@@ -190,6 +200,16 @@ func ruleMatches(r Rule, reqOps []Operation, in EvalInput) bool {
 	}
 	if len(r.SourceCIDRs) > 0 && !cidrMatch(r.SourceCIDRs, in.SourceIP) {
 		return false
+	}
+	if len(r.UserAgents) > 0 {
+		uaMatched := userAgentMatch(r.UserAgents, in.UserAgent)
+		if r.UserAgentMode == "require" {
+			if uaMatched {
+				return false
+			}
+		} else if !uaMatched {
+			return false
+		}
 	}
 	if r.KeyRegex != "" {
 		re, err := regexp.Compile(r.KeyRegex)
@@ -261,6 +281,28 @@ func principalMatch(principals []string, principal string) bool {
 			return true
 		}
 		if p == principal && principal != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func userAgentMatch(patterns []string, ua string) bool {
+	lowUA := strings.ToLower(strings.TrimSpace(ua))
+	for _, p := range patterns {
+		pat := strings.ToLower(strings.TrimSpace(p))
+		if pat == "" {
+			continue
+		}
+		if pat == "*" {
+			return true
+		}
+		if strings.Contains(pat, "*") || strings.Contains(pat, "?") {
+			if ok, err := path.Match(pat, lowUA); err == nil && ok {
+				return true
+			}
+		}
+		if strings.Contains(lowUA, pat) {
 			return true
 		}
 	}

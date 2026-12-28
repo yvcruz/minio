@@ -152,3 +152,42 @@ func TestFolderNamingRegexRule(t *testing.T) {
 		}
 	}
 }
+
+func TestUserAgentBlockRule(t *testing.T) {
+	rules := []Rule{
+		{
+			ID:             "block-ua",
+			Name:           "Block curl and python-requests",
+			Enabled:        true,
+			Effect:         EffectDeny,
+			Operations:     []Operation{OpRead, OpWrite, OpDelete, OpList},
+			Bucket:         "status",
+			UserAgents:     []string{"curl", "python-requests/*", "BadBot"},
+			EnforceOnOwner: true,
+		},
+	}
+
+	for _, blocked := range []string{"curl/8.4.0", "python-requests/2.31.0", "MyBadBot/1.0"} {
+		dec, _ := Evaluate(rules, EvalInput{
+			Action:    "s3:GetObject",
+			Bucket:    "status",
+			Object:    "info.json",
+			UserAgent: blocked,
+			IsOwner:   true,
+		})
+		if dec != DecisionDeny {
+			t.Fatalf("expected User-Agent %q to be denied, got %v", blocked, dec)
+		}
+	}
+
+	dec, _ := Evaluate(rules, EvalInput{
+		Action:    "s3:GetObject",
+		Bucket:    "status",
+		Object:    "info.json",
+		UserAgent: "MinIO (linux; amd64) minio-go/v7.0.91",
+		IsOwner:   true,
+	})
+	if dec != DecisionNoMatch {
+		t.Fatalf("expected legitimate User-Agent to pass, got %v", dec)
+	}
+}

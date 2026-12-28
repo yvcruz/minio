@@ -98,6 +98,7 @@ func checkRWRulesAndBucketDeny(ctx context.Context, r *http.Request, action poli
 		Principal: cred.AccessKey,
 		IsOwner:   owner,
 		SourceIP:  clientIP,
+		UserAgent: r.Header.Get("User-Agent"),
 	})
 	if dec == rwrules.DecisionDeny {
 		return rwrules.DecisionDeny, ErrAccessDenied

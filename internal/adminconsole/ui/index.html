@@ -313,6 +313,7 @@
             <div class="actions">
               <button id="tpl-protect-folder" class="btn small-btn">Template: Protect Folder</button>
               <button id="tpl-folder-regex" class="btn small-btn">Template: Naming Regex (535/536)</button>
+              <button id="tpl-block-ua" class="btn small-btn">Template: Block User-Agents</button>
               <button id="tpl-block-ip" class="btn small-btn">Template: Block IP/CIDR</button>
               <button id="tpl-allow-read" class="btn small-btn">Template: Allow Read Prefix</button>
             </div>
@@ -362,6 +363,17 @@
               <select id="rw-regex-mode">
                 <option value="forbid">Trigger when key matches regex</option>
                 <option value="require">Trigger when key does NOT match regex (Naming Enforcement)</option>
+              </select>
+            </label>
+          </div>
+          <div class="grid-2 top-gap">
+            <label>User-Agents (optional, comma-separated)
+              <input id="rw-uas" type="text" placeholder="e.g. curl, python-requests, BadBot/*">
+            </label>
+            <label>User-Agent Mode
+              <select id="rw-ua-mode">
+                <option value="forbid">Trigger when User-Agent matches list (Block list)</option>
+                <option value="require">Trigger when User-Agent is NOT in list (Allowlist only)</option>
               </select>
             </label>
           </div>

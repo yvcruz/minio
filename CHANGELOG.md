@@ -2,6 +2,12 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.5.1-yvcruz.1] - 2026-12-28
+
+### Added
+- **User-Agent Filtering in Custom R/W Rules (`internal/rwrules`):** Added `UserAgents` (case-insensitive substring and glob `*`/`?` patterns) and `UserAgentMode` (`forbid` blocklist vs `require` allowlist) across all S3 operations (`cmd/rw-rules.go`) and Admin Console checks.
+- Added `User-Agents` inputs, `User-Agent Mode`, live preview, and `Template: Block User-Agents` button to `Custom R/W Rules` UI.
+
 ## [0.5.0-yvcruz.1] - 2026-12-28
 
 ### Added

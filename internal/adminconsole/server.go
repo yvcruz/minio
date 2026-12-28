@@ -507,6 +507,7 @@ func (s *Server) checkConsoleRWAllowed(ctx context.Context, r *http.Request, act
 		Principal: username,
 		IsOwner:   true, // console admin/sudo acts with owner privileges unless EnforceOnOwner is set
 		SourceIP:  r.RemoteAddr,
+		UserAgent: r.Header.Get("User-Agent"),
 	})
 	return dec != rwrules.DecisionDeny
 }

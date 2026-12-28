@@ -455,9 +455,10 @@
     const prefix = $("rw-prefix").value ? `/${$("rw-prefix").value}` : "";
     const principal = $("rw-principal-select").value || "*";
     const cidr = $("rw-cidrs").value ? ` from IP [${$("rw-cidrs").value}]` : "";
+    const ua = $("rw-uas").value ? ($("rw-ua-mode").value === "require" ? ` if User-Agent NOT in [${$("rw-uas").value}]` : ` for User-Agent [${$("rw-uas").value}]`) : "";
     const rx = $("rw-regex").value ? ($("rw-regex-mode").value === "require" ? ` if key does NOT match ${$("rw-regex").value}` : ` matching ${$("rw-regex").value}`) : "";
     const owner = $("rw-owner").checked ? " (including Root/Owner)" : "";
-    $("rw-live-preview").innerHTML = `<strong>Rule Preview:</strong> <span class="badge ${effect === "DENY" ? "sudo" : "standard-user"}">${escapeHTML(effect)}</span> [${escapeHTML(ops)}] on <strong>${escapeHTML(bucket + prefix)}</strong> for <strong>${escapeHTML(principal)}</strong>${escapeHTML(cidr)}${escapeHTML(rx)}${escapeHTML(owner)}`;
+    $("rw-live-preview").innerHTML = `<strong>Rule Preview:</strong> <span class="badge ${effect === "DENY" ? "sudo" : "standard-user"}">${escapeHTML(effect)}</span> [${escapeHTML(ops)}] on <strong>${escapeHTML(bucket + prefix)}</strong> for <strong>${escapeHTML(principal)}</strong>${escapeHTML(cidr)}${escapeHTML(ua)}${escapeHTML(rx)}${escapeHTML(owner)}`;
   }
 
   async function loadRWRules() {
@@ -849,7 +850,7 @@
     if (state.rootAccessKey) loadServiceAccounts(state.rootAccessKey);
   };
 
-  ["rw-effect", "rw-op", "rw-bucket", "rw-prefix", "rw-principal-select", "rw-cidrs", "rw-regex", "rw-regex-mode", "rw-owner"].forEach((id) => {
+  ["rw-effect", "rw-op", "rw-bucket", "rw-prefix", "rw-principal-select", "rw-cidrs", "rw-uas", "rw-ua-mode", "rw-regex", "rw-regex-mode", "rw-owner"].forEach((id) => {
     if ($(id)) $(id).addEventListener("input", updateRWPreview);
     if ($(id)) $(id).addEventListener("change", updateRWPreview);
   });
@@ -873,8 +874,24 @@
     $("rw-prefix").value = "";
     $("rw-principal-select").value = "*";
     $("rw-cidrs").value = "";
+    $("rw-uas").value = "";
+    $("rw-ua-mode").value = "forbid";
     $("rw-regex").value = "^(535|536)[0-9]{7}(/|$)";
     $("rw-regex-mode").value = "require";
+    $("rw-owner").checked = true;
+    updateRWPreview();
+  };
+  $("tpl-block-ua").onclick = () => {
+    $("rw-name").value = "Block specific User-Agents";
+    $("rw-effect").value = "deny";
+    $("rw-op").value = "read,write,delete,list";
+    $("rw-prefix").value = "*";
+    $("rw-principal-select").value = "*";
+    $("rw-cidrs").value = "";
+    $("rw-uas").value = "curl, python-requests";
+    $("rw-ua-mode").value = "forbid";
+    $("rw-regex").value = "";
+    $("rw-regex-mode").value = "forbid";
     $("rw-owner").checked = true;
     updateRWPreview();
   };
@@ -903,6 +920,7 @@
     const ops = $("rw-op").value.split(",").filter(Boolean);
     const principal = $("rw-principal-select").value || "*";
     const cidrs = $("rw-cidrs").value.split(",").map((s) => s.trim()).filter(Boolean);
+    const uas = $("rw-uas").value.split(",").map((s) => s.trim()).filter(Boolean);
     try {
       await api("/api/v1/rwrules", {
         method: "POST",
@@ -915,6 +933,8 @@
           prefix: $("rw-prefix").value || "",
           keyRegex: $("rw-regex").value.trim(),
           keyRegexMode: $("rw-regex-mode").value,
+          userAgents: uas,
+          userAgentMode: $("rw-ua-mode").value,
           principals: [principal],
           sourceCidrs: cidrs,
           enforceOnOwner: $("rw-owner").checked
