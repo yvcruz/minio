@@ -2,6 +2,15 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.7-yvcruz.1] - 2026-12-28
+
+### Improved & Added
+- **Guided 4-Step R/W Rule Wizard & In-Context Bucket Editing (`internal/adminconsole/ui`):**
+  - Replaced the monolithic Custom R/W Rules form with a reusable 4-step modal wizard (`1. Scope & action`, `2. Files & naming`, `3. Network & users`, `4. Review & save`) accessible both from `Custom R/W rules` and directly inside `Buckets & files -> Bucket R/W rules` without navigating away from the bucket.
+  - Added **Edit** action on active Custom R/W Rules (both globally and per-bucket) alongside Enable/Disable and Delete.
+  - Replaced `"Reglas sin costura"` with `"Reglas R/W personalizadas"` in Spanish i18n.
+  - Completed ES/EN i18n across all remaining table column headers, cluster health status badges (`Clúster saludable` / `Cluster healthy`), node states, action buttons, and dynamic plain-language policy/rule summaries (`translatePolicyText`, `describeRWRuleLocal`).
+
 ## [0.6.6-yvcruz.1] - 2026-12-28
 
 ### Fixed

@@ -171,7 +171,7 @@
               <h4 data-i18n="bp_stmts_title">Declaraciones de Política del Bucket (Lenguaje Plano)</h4>
               <div class="table-wrap top-gap-sm">
                 <table class="table">
-                  <thead><tr><th>#</th><th>Sid</th><th>Effect</th><th>Plain-Language Description</th><th data-i18n="col_actions">Acciones</th></tr></thead>
+                  <thead><tr><th>#</th><th data-i18n="col_sid">Sid</th><th data-i18n="col_effect">Efecto</th><th data-i18n="col_plain_desc">Descripción en texto plano</th><th data-i18n="col_actions">Acciones</th></tr></thead>
                   <tbody id="bucket-plain-tbody"></tbody>
                 </table>
               </div>
@@ -207,11 +207,17 @@
 
           <div id="btab-brules" class="hidden top-gap">
             <div class="subcard">
-              <h4 data-i18n="active_rw_bucket">Reglas R/W personalizadas activas en este bucket</h4>
-              <div id="bucket-rw-summary" class="small"></div>
-              <div class="actions top-gap role-admin">
-                <button id="add-bucket-rwrule-btn" class="btn primary small-btn" data-i18n="add_bucket_rwrule">+ Agregar regla R/W para este bucket</button>
-                <button id="goto-rwrules-btn" class="btn small-btn" data-i18n="manage_rwrules">Gestionar reglas R/W</button>
+              <div class="toolbar">
+                <h4 data-i18n="active_rw_bucket">Reglas R/W personalizadas activas en este bucket</h4>
+                <div class="actions role-admin">
+                  <button id="add-bucket-rwrule-btn" class="btn primary small-btn" data-i18n="add_bucket_rwrule">+ Agregar regla R/W para este bucket</button>
+                </div>
+              </div>
+              <div class="table-wrap top-gap-sm">
+                <table class="table">
+                  <thead><tr><th data-i18n="col_name">Nombre</th><th data-i18n="col_summary">Resumen en texto plano</th><th data-i18n="col_status">Estado</th><th data-i18n="col_actions">Acciones</th></tr></thead>
+                  <tbody id="bucket-rw-tbody"></tbody>
+                </table>
               </div>
             </div>
           </div>
@@ -229,7 +235,7 @@
           </div>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Access Key</th><th>Parent User</th><th data-i18n="col_name">Nombre</th><th data-i18n="col_type">Tipo</th><th data-i18n="col_actions">Acciones</th></tr></thead>
+              <thead><tr><th data-i18n="col_ak">Access Key</th><th data-i18n="col_parent_user">Usuario padre</th><th data-i18n="col_name">Nombre</th><th data-i18n="col_type">Tipo</th><th data-i18n="col_actions">Acciones</th></tr></thead>
               <tbody id="all-keys-tbody"></tbody>
             </table>
           </div>
@@ -245,7 +251,7 @@
             </div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Access Key</th><th data-i18n="col_state">Estado</th><th>Policy</th><th data-i18n="col_actions">Acciones</th></tr></thead>
+                <thead><tr><th data-i18n="col_ak">Access Key</th><th data-i18n="col_state">Estado</th><th data-i18n="col_policy">Política</th><th data-i18n="col_actions">Acciones</th></tr></thead>
                 <tbody id="iam-users-tbody"></tbody>
               </table>
             </div>
@@ -262,7 +268,7 @@
             <div id="svc-secret-banner" class="alert success hidden" style="margin-bottom:12px;"></div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Access Key</th><th>Name</th><th>Type</th><th>Actions</th></tr></thead>
+                <thead><tr><th data-i18n="col_ak">Access Key</th><th data-i18n="col_name">Nombre</th><th data-i18n="col_type">Tipo</th><th data-i18n="col_actions">Acciones</th></tr></thead>
                 <tbody id="svc-acc-tbody"></tbody>
               </table>
             </div>
@@ -283,7 +289,7 @@
             <h3 data-i18n="saved_policies">Políticas IAM Guardadas</h3>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Policy</th><th>Plain-Language Rules</th><th data-i18n="col_actions">Acciones</th></tr></thead>
+                <thead><tr><th data-i18n="col_policy">Política</th><th data-i18n="col_plain_rules">Reglas en texto plano</th><th data-i18n="col_actions">Acciones</th></tr></thead>
                 <tbody id="policies-tbody"></tbody>
               </table>
             </div>
@@ -339,101 +345,27 @@
       <section id="tab-rwrules" class="tab-panel hidden">
         <div class="card">
           <div class="toolbar">
-            <h3 data-i18n="rw_title">Reglas Sin Costura de Lectura/Escritura</h3>
+            <div>
+              <h3 data-i18n="rw_title">Reglas R/W personalizadas</h3>
+              <p class="muted small" style="margin:4px 0 0;" data-i18n="rw_desc">Reglas integradas en todos los endpoints S3 (PutObject, Multipart, CopyObject, POST Policy) sin alterar el protocolo oficial.</p>
+            </div>
             <div class="actions">
-              <button id="tpl-protect-folder" class="btn small-btn" data-i18n="tpl_protect">Plantilla: Proteger Carpeta</button>
-              <button id="tpl-folder-regex" class="btn small-btn" data-i18n="tpl_regex">Plantilla: Regex Nombre (535/536)</button>
-              <button id="tpl-block-ua" class="btn small-btn" data-i18n="tpl_ua">Plantilla: Bloquear User-Agents</button>
-              <button id="tpl-block-ip" class="btn small-btn" data-i18n="tpl_ip">Plantilla: Bloquear IP/CIDR</button>
-              <button id="tpl-allow-read" class="btn small-btn" data-i18n="tpl_read">Plantilla: Solo Lectura Prefijo</button>
+              <button id="rw-new-btn" class="btn primary" data-i18n="rw_new_btn">+ Nueva regla R/W</button>
             </div>
           </div>
-          <p class="muted small" data-i18n="rw_desc">Aplicadas en todos los endpoints S3 (PutObject, Multipart, CopyObject, POST Policy) sin alterar el protocolo S3.</p>
-          <div class="grid-4 top-gap">
-            <label><span data-i18n="rw_rule_name">Nombre de Regla</span>
-              <input id="rw-name" type="text" placeholder="e.g. Protect status/dd writes">
-            </label>
-            <label><span data-i18n="rw_action">Acción</span>
-              <select id="rw-effect"><option value="deny">DENY (Block)</option><option value="allow">ALLOW (Grant)</option></select>
-            </label>
-            <label><span data-i18n="rw_ops">Operaciones</span>
-              <select id="rw-op">
-                <option value="write,delete">Write &amp; Delete</option>
-                <option value="write">Write Only</option>
-                <option value="delete">Delete Only</option>
-                <option value="read">Read Only</option>
-                <option value="read,write,delete,list">All (Read/Write/Delete/List)</option>
-              </select>
-            </label>
-            <label><span data-i18n="rw_bucket">Bucket Destino</span>
-              <select id="rw-bucket"></select>
-            </label>
-          </div>
-          <div class="grid-4 top-gap">
-            <label><span data-i18n="rw_prefix">Carpeta / Prefijo (opcional)</span>
-              <input id="rw-prefix" type="text" placeholder="e.g. dd/* (empty = whole bucket)">
-            </label>
-            <label><span data-i18n="rw_principal">Aplica a Usuario / Principal</span>
-              <select id="rw-principal-select"></select>
-            </label>
-            <label><span data-i18n="rw_cidr">IP / CIDR Origen (opcional)</span>
-              <input id="rw-cidrs" type="text" placeholder="e.g. 198.51.100.0/24">
-            </label>
-            <label style="justify-content:flex-end;">
-              <span style="display:flex;align-items:center;gap:8px;">
-                <input id="rw-owner" type="checkbox" checked> <span data-i18n="rw_enforce_owner">Aplicar incluso a Root/Owner</span>
-              </span>
-            </label>
-          </div>
-          <div class="grid-2 top-gap">
-            <label><span data-i18n="rw_regex_lbl">Regex de Nombre / Carpeta (opcional, RE2)</span>
-              <input id="rw-regex" type="text" placeholder="e.g. ^(535|536)[0-9]{7}(/|$)">
-            </label>
-            <label><span data-i18n="rw_regex_mode_lbl">Modo Regex</span>
-              <select id="rw-regex-mode">
-                <option value="forbid">Trigger when key matches regex</option>
-                <option value="require">Trigger when key does NOT match regex (Naming Enforcement)</option>
-              </select>
-            </label>
-          </div>
-          <div class="grid-2 top-gap">
-            <label><span data-i18n="rw_ua_lbl">User-Agents (opcional, separados por coma)</span>
-              <input id="rw-uas" type="text" placeholder="e.g. curl, python-requests, BadBot/*">
-            </label>
-            <label><span data-i18n="rw_ua_mode_lbl">Modo User-Agent</span>
-              <select id="rw-ua-mode">
-                <option value="forbid">Trigger when User-Agent matches list (Block list)</option>
-                <option value="require">Trigger when User-Agent is NOT in list (Allowlist only)</option>
-              </select>
-            </label>
-          </div>
-          <div class="subcard top-gap">
-            <div class="toolbar" style="margin-bottom:8px;">
-              <h4 data-i18n="rw_ext_title">Filtro de Tipos de Archivo y Extensiones (opcional)</h4>
-              <select id="rw-ext-mode" style="max-width:340px;">
-                <option value="require">Allow ONLY checked extensions (Deny all others)</option>
-                <option value="forbid">Deny checked extensions (Allow all others)</option>
-              </select>
-            </div>
-            <div id="rw-ext-categories" class="ext-checks">
-              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="image"> <span data-i18n="img_cat">Imágenes</span></label>
-              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="video"> <span data-i18n="vid_cat">Video</span></label>
-              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="audio"> <span data-i18n="aud_cat">Audio</span></label>
-              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="document"> <span data-i18n="doc_cat">Documentos</span></label>
-              <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="archive"> <span data-i18n="arc_cat">Comprimidos</span></label>
-            </div>
-            <div id="rw-ext-boxes"></div>
-          </div>
-          <div id="rw-live-preview" class="subcard small"></div>
           <div class="actions top-gap">
-            <button id="rw-save-btn" class="btn primary" data-i18n="save_rw_rule">Guardar Regla R/W</button>
+            <button id="tpl-protect-folder" class="btn small-btn" data-i18n="tpl_protect">Plantilla: proteger carpeta</button>
+            <button id="tpl-folder-regex" class="btn small-btn" data-i18n="tpl_regex">Plantilla: regex nombre (535/536)</button>
+            <button id="tpl-block-ua" class="btn small-btn" data-i18n="tpl_ua">Plantilla: bloquear User-Agents</button>
+            <button id="tpl-block-ip" class="btn small-btn" data-i18n="tpl_ip">Plantilla: bloquear IP/CIDR</button>
+            <button id="tpl-allow-read" class="btn small-btn" data-i18n="tpl_read">Plantilla: solo lectura prefijo</button>
           </div>
         </div>
         <div class="card">
-          <h3 data-i18n="active_rw_rules">Reglas R/W Personalizadas Activas</h3>
+          <h3 data-i18n="active_rw_rules">Reglas R/W personalizadas activas</h3>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Name</th><th>Plain-Language Summary</th><th>Status</th><th>Actions</th></tr></thead>
+              <thead><tr><th data-i18n="col_name">Nombre</th><th data-i18n="col_summary">Resumen en texto plano</th><th data-i18n="col_status">Estado</th><th data-i18n="col_actions">Acciones</th></tr></thead>
               <tbody id="rw-tbody"></tbody>
             </table>
           </div>
@@ -448,7 +380,7 @@
           </div>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th data-i18n="col_node">Nodo</th><th>Role</th><th>CPUs</th><th>Go Mem</th><th>Uptime</th><th>Peer Network</th></tr></thead>
+              <thead><tr><th data-i18n="col_node">Nodo</th><th data-i18n="col_role">Rol</th><th data-i18n="col_cpus">CPUs</th><th data-i18n="col_mem">Mem Go</th><th data-i18n="col_uptime">Actividad</th><th data-i18n="col_network">Red de pares</th></tr></thead>
               <tbody id="mon-nodes-tbody"></tbody>
             </table>
           </div>
@@ -458,7 +390,7 @@
             <h3 data-i18n="mon_activity_title">Actividad y Sesiones de Consola</h3>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Time</th><th>User</th><th>Role</th><th>IP</th><th>Action</th></tr></thead>
+                <thead><tr><th data-i18n="col_time">Fecha/Hora</th><th data-i18n="col_user">Usuario</th><th data-i18n="col_role">Rol</th><th data-i18n="col_ip">Dirección IP</th><th data-i18n="col_action">Acción</th></tr></thead>
                 <tbody id="mon-activity-tbody"></tbody>
               </table>
             </div>
@@ -467,7 +399,7 @@
             <h3 data-i18n="mon_logs_title">Logs del Servidor</h3>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Time</th><th>Level</th><th>Message</th></tr></thead>
+                <thead><tr><th data-i18n="col_time">Fecha/Hora</th><th data-i18n="col_level">Nivel</th><th data-i18n="col_message">Mensaje</th></tr></thead>
                 <tbody id="mon-logs-tbody"></tbody>
               </table>
             </div>
@@ -498,7 +430,7 @@
           <h3 data-i18n="cu_list_title">Cuentas de Consola y Jerarquía de Roles</h3>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Allowed Buckets</th><th>Actions</th></tr></thead>
+              <thead><tr><th data-i18n="col_username">Usuario</th><th data-i18n="col_role">Rol</th><th data-i18n="col_status">Estado</th><th data-i18n="col_allowed_buckets">Buckets permitidos</th><th data-i18n="col_actions">Acciones</th></tr></thead>
               <tbody id="cu-tbody"></tbody>
             </table>
           </div>
@@ -537,7 +469,7 @@
           <h3 data-i18n="acc_recent_title">Mi Actividad Reciente en Consola</h3>
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Time</th><th>IP Address</th><th>Action</th><th>Detail</th></tr></thead>
+              <thead><tr><th data-i18n="col_time">Fecha/Hora</th><th data-i18n="col_ip">Dirección IP</th><th data-i18n="col_action">Acción</th><th data-i18n="col_detail">Detalle</th></tr></thead>
               <tbody id="account-activity-tbody"></tbody>
             </table>
           </div>
@@ -545,6 +477,135 @@
       </section>
     </main>
   </div>
+
+  <!-- Reusable 4-Step R/W Rule Wizard Modal (used in-place from Buckets or R/W Rules) -->
+  <div id="rw-wizard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="rw-wiz-title" style="margin:0;" data-i18n="wiz_title_new">Asistente de regla R/W</h3>
+        <button id="rw-wiz-close" type="button" class="btn ghost small-btn">✕</button>
+      </div>
+      <div class="wizard-steps">
+        <div class="wizard-step active" data-step="1" data-i18n="wiz_step1">1. Alcance y acción</div>
+        <div class="wizard-step" data-step="2" data-i18n="wiz_step2">2. Archivos y nombres</div>
+        <div class="wizard-step" data-step="3" data-i18n="wiz_step3">3. Red y usuarios</div>
+        <div class="wizard-step" data-step="4" data-i18n="wiz_step4">4. Revisión y guardar</div>
+      </div>
+
+      <div id="rw-wiz-pane-1" class="rw-wiz-pane">
+        <p class="small muted" data-i18n="wiz_step1_hint">Define qué bucket, carpeta y operaciones controla esta regla.</p>
+        <div class="grid-2 top-gap-sm">
+          <label><span data-i18n="rw_rule_name">Nombre de regla</span>
+            <input id="rw-name" type="text" placeholder="Ej: Solo fotos/videos en status">
+          </label>
+          <label><span data-i18n="rw_bucket">Bucket destino</span>
+            <select id="rw-bucket"></select>
+          </label>
+          <label><span data-i18n="rw_action">Acción</span>
+            <select id="rw-effect">
+              <option value="deny">DENY — Bloquear operación</option>
+              <option value="allow">ALLOW — Permitir operación</option>
+            </select>
+          </label>
+          <label><span data-i18n="rw_ops">Operaciones</span>
+            <select id="rw-op">
+              <option value="write,delete">Escritura y borrado (Write &amp; Delete)</option>
+              <option value="write">Solo escritura (Write)</option>
+              <option value="delete">Solo borrado (Delete)</option>
+              <option value="read">Solo lectura (Read)</option>
+              <option value="read,write,delete,list">Todas (Read/Write/Delete/List)</option>
+            </select>
+          </label>
+        </div>
+        <label class="top-gap-sm"><span data-i18n="rw_prefix">Carpeta / prefijo (opcional)</span>
+          <input id="rw-prefix" type="text" placeholder="Ej: dd/* (vacío = todo el bucket)">
+        </label>
+      </div>
+
+      <div id="rw-wiz-pane-2" class="rw-wiz-pane hidden">
+        <p class="small muted" data-i18n="wiz_step2_hint">Opcionalmente restringe tipos de archivo o patrones de nombre.</p>
+        <div class="subcard">
+          <div class="toolbar" style="margin-bottom:8px;">
+            <h4 data-i18n="rw_ext_title">Filtro de tipos de archivo y extensiones (opcional)</h4>
+            <select id="rw-ext-mode" style="max-width:320px;">
+              <option value="require">Permitir SOLO las marcadas (denegar el resto)</option>
+              <option value="forbid">Denegar las marcadas (permitir el resto)</option>
+            </select>
+          </div>
+          <div id="rw-ext-categories" class="ext-checks">
+            <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="image"> <span data-i18n="img_cat">Imágenes</span></label>
+            <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="video"> <span data-i18n="vid_cat">Video</span></label>
+            <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="audio"> <span data-i18n="aud_cat">Audio</span></label>
+            <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="document"> <span data-i18n="doc_cat">Documentos</span></label>
+            <label class="check-pill"><input type="checkbox" class="rw-cat-cb" value="archive"> <span data-i18n="arc_cat">Comprimidos</span></label>
+          </div>
+          <div id="rw-ext-boxes"></div>
+        </div>
+        <div class="subcard top-gap-sm">
+          <label><span data-i18n="wiz_regex_preset">Plantilla rápida de patrón (opcional)</span>
+            <select id="rw-regex-preset">
+              <option value="">-- Personalizado / ninguno --</option>
+              <option value="^(535|536)[0-9]{7}(/|$)">Carpeta 10 dígitos (535/536)</option>
+              <option value="^(535|536)[0-9]{7}/[^/]+$">Solo 1 nivel bajo carpeta 535/536</option>
+              <option value="^[^/]+$">Solo archivos en raíz (sin subcarpetas)</option>
+            </select>
+          </label>
+          <div class="grid-2 top-gap-sm">
+            <label><span data-i18n="rw_regex_lbl">Regex de nombre / carpeta (opcional, RE2)</span>
+              <input id="rw-regex" type="text" placeholder="Ej: ^(535|536)[0-9]{7}/[^/]+$">
+            </label>
+            <label><span data-i18n="rw_regex_mode_lbl">Modo regex</span>
+              <select id="rw-regex-mode">
+                <option value="require">Exigir que coincida (bloquear si NO cumple)</option>
+                <option value="forbid">Bloquear si coincide con el patrón</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div id="rw-wiz-pane-3" class="rw-wiz-pane hidden">
+        <p class="small muted" data-i18n="wiz_step3_hint">Opcionalmente filtra por usuario, User-Agent o IP/CIDR.</p>
+        <div class="grid-2">
+          <label><span data-i18n="rw_principal">Aplica a usuario / principal</span>
+            <select id="rw-principal-select"></select>
+          </label>
+          <label><span data-i18n="rw_cidr">IP / CIDR origen (opcional)</span>
+            <input id="rw-cidrs" type="text" placeholder="Ej: 198.51.100.0/24">
+          </label>
+          <label><span data-i18n="rw_ua_lbl">User-Agents (opcional, separados por coma)</span>
+            <input id="rw-uas" type="text" placeholder="Ej: curl, python-requests, BadBot/*">
+          </label>
+          <label><span data-i18n="rw_ua_mode_lbl">Modo User-Agent</span>
+            <select id="rw-ua-mode">
+              <option value="forbid">Bloquear si User-Agent está en la lista</option>
+              <option value="require">Permitir SOLO si User-Agent está en la lista</option>
+            </select>
+          </label>
+        </div>
+        <label class="top-gap-sm">
+          <span style="display:flex;align-items:center;gap:8px;">
+            <input id="rw-owner" type="checkbox" checked> <span data-i18n="rw_enforce_owner">Aplicar incluso a Root/Owner</span>
+          </span>
+        </label>
+      </div>
+
+      <div id="rw-wiz-pane-4" class="rw-wiz-pane hidden">
+        <p class="small muted" data-i18n="wiz_step4_hint">Verifica el efecto en lenguaje natural antes de guardar.</p>
+        <div id="rw-live-preview" class="subcard"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="rw-wiz-cancel" type="button" class="btn ghost" data-i18n="wiz_cancel">Cancelar</button>
+        <div class="actions">
+          <button id="rw-wiz-prev" type="button" class="btn hidden" data-i18n="wiz_prev">← Anterior</button>
+          <button id="rw-wiz-next" type="button" class="btn primary" data-i18n="wiz_next">Siguiente →</button>
+          <button id="rw-save-btn" type="button" class="btn primary hidden" data-i18n="save_rw_rule">Guardar regla R/W</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="/i18n.js"></script>
   <script src="/app.js"></script>
 </body>

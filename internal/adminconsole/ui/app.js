@@ -11,6 +11,9 @@
     allEntries: [],
     plainRules: [],
     editingStmtIdx: -1,
+    editingRuleId: "",
+    rwWizardStep: 1,
+    rwWizardStayInBucket: false,
     selectedMinIOUser: "",
     rootAccessKey: ""
   };
@@ -18,6 +21,57 @@
   const roleRank = { "standard-user": 1, "admin": 2, "sudo": 3 };
   const $ = (id) => document.getElementById(id);
   const t = (k) => (window.consoleI18n ? window.consoleI18n.t(k) : k);
+  const isEs = () => (window.consoleI18n ? window.consoleI18n.getLang() : "es") === "es";
+
+  function translatePolicyText(text) {
+    if (!isEs() || !text) return text || "";
+    return String(text)
+      .replace(/^Allow read access/g, "Permitir lectura")
+      .replace(/^Allow write\/delete access/g, "Permitir escritura/borrado")
+      .replace(/^Allow read and write access/g, "Permitir lectura y escritura")
+      .replace(/^Allow all S3 operations/g, "Permitir todas las operaciones S3")
+      .replace(/^Deny read access/g, "Denegar lectura")
+      .replace(/^Deny write\/delete access/g, "Denegar escritura/borrado")
+      .replace(/^Deny write access/g, "Denegar escritura")
+      .replace(/^Deny all S3 operations/g, "Denegar todas las operaciones S3")
+      .replace(/ on bucket '([^']+)'/g, " en el bucket '$1'")
+      .replace(/ under path '([^']+)'/g, " bajo la ruta '$1'")
+      .replace(/ when source IP is in /g, " cuando la IP origen está en ")
+      .replace(/ when source IP is NOT in /g, " cuando la IP origen NO está en ")
+      .replace(/No bucket policy is attached \(private by default; only authenticated IAM users with permissions or Root can access\)\./g, "No hay política de bucket asignada (privado por defecto; solo usuarios IAM autorizados o Root).")
+      .replace(/Public\/anonymous access is allowed by:/g, "Acceso público/anónimo permitido por:")
+      .replace(/Explicit Deny statements active:/g, "Denegaciones explícitas activas:")
+      .replace(/Custom R\/W rules active on this bucket:/g, "Reglas R/W personalizadas activas en este bucket:")
+      .replace(/Explicit Deny wins over any Allow, including authenticated IAM users\./g, "Una denegación explícita prevalece sobre cualquier permiso, incluso para usuarios IAM autenticados.");
+  }
+
+  function describeRWRuleLocal(r) {
+    if (!isEs()) return r.plainSummary || "";
+    const ops = (r.operations || []).join(", ") || "all";
+    const target = r.prefix ? `${r.bucket || "*"}/${r.prefix}` : (r.bucket || "*");
+    const principals = (r.principals && r.principals.length ? r.principals : ["*"]).join(", ");
+    const parts = [];
+    if (r.sourceCidrs && r.sourceCidrs.length) parts.push(`desde IP [${r.sourceCidrs.join(", ")}]`);
+    if (r.userAgents && r.userAgents.length) {
+      parts.push(r.userAgentMode === "require"
+        ? `si User-Agent NO está en [${r.userAgents.join(", ")}]`
+        : `para User-Agent [${r.userAgents.join(", ")}]`);
+    }
+    if (r.allowedExtensions && r.allowedExtensions.length) {
+      parts.push(r.extensionsMode === "forbid"
+        ? `para extensiones [${r.allowedExtensions.join(", ")}]`
+        : `si extensión NO está en [${r.allowedExtensions.join(", ")}]`);
+    }
+    if (r.keyRegex) {
+      parts.push(r.keyRegexMode === "require"
+        ? `si la ruta NO cumple regex "${r.keyRegex}"`
+        : `si la ruta cumple regex "${r.keyRegex}"`);
+    }
+    const cond = parts.length ? " " + parts.join(" ") : "";
+    const owner = r.enforceOnOwner ? " (incluyendo Root/Owner)" : "";
+    const verb = (r.effect || "deny").toLowerCase() === "allow" ? "PERMITIR" : "DENEGAR";
+    return `${verb} [${ops}] en '${target}' para [${principals}]${cond}${owner}`;
+  }
 
   function showToast(msg, kind = "info") {
     const el = $("toast");
@@ -158,12 +212,14 @@
 
       api("/api/v1/cluster/details").then((det) => {
         renderCards(det);
-        $("topbar-health-pill").textContent = det.offlineDrives > 0 ? `${det.offlineDrives} Drive(s) Offline` : "Cluster Healthy";
+        $("topbar-health-pill").textContent = det.offlineDrives > 0
+          ? `${det.offlineDrives} ${t("drives_offline_lbl")}`
+          : t("system_healthy");
         $("topbar-health-pill").className = `badge ${det.offlineDrives > 0 ? "warn" : "standard-user"}`;
         $("nodes-tbody").innerHTML = (det.nodes || []).map((n) => `
           <tr>
             <td><strong>${escapeHTML(n.endpoint)}</strong></td>
-            <td><span class="badge ${n.state === "online" ? "standard-user" : "sudo"}">${escapeHTML(n.state)}</span></td>
+            <td><span class="badge ${n.state === "online" ? "standard-user" : "sudo"}">${escapeHTML(n.state === "online" ? t("state_online") : t("state_offline"))}</span></td>
             <td class="mono">${escapeHTML(n.version || "-")}</td>
             <td>${n.drivesOk}/${n.drivesTotal} OK</td>
             <td class="small">${(n.drives || []).map((d) => {
@@ -186,13 +242,13 @@
         <td>${escapeHTML(b.objectsCount ?? 0)}</td>
         <td>${formatBytes(b.size ?? 0)}</td>
         <td>${escapeHTML(b.versioning || "Off")}</td>
-        <td><span class="badge ${b.hasPolicy ? "admin" : ""}">${b.hasPolicy ? "Active Policy" : "None"}</span></td>
+        <td><span class="badge ${b.hasPolicy ? "admin" : ""}">${b.hasPolicy ? (isEs() ? "Política activa" : "Active policy") : (isEs() ? "Ninguna" : "None")}</span></td>
         <td class="muted small">${escapeHTML(new Date(b.created).toLocaleString())}</td>
         <td class="actions">
-          <button class="btn small-btn open-bucket" data-bucket="${escapeHTML(b.name)}">Explore</button>
-          <button class="btn small-btn open-bpol" data-bucket="${escapeHTML(b.name)}">Policy</button>
-          <button class="btn small-btn open-brules" data-bucket="${escapeHTML(b.name)}">R/W Rules</button>
-          ${isAdmin ? `<button class="btn danger small-btn del-bucket" data-bucket="${escapeHTML(b.name)}">Delete</button>` : ""}
+          <button class="btn small-btn open-bucket" data-bucket="${escapeHTML(b.name)}">${escapeHTML(t("btn_explore"))}</button>
+          <button class="btn small-btn open-bpol" data-bucket="${escapeHTML(b.name)}">${escapeHTML(t("btn_policy"))}</button>
+          <button class="btn small-btn open-brules" data-bucket="${escapeHTML(b.name)}">${escapeHTML(t("btn_rw_rules"))}</button>
+          ${isAdmin ? `<button class="btn danger small-btn del-bucket" data-bucket="${escapeHTML(b.name)}">${escapeHTML(t("btn_delete"))}</button>` : ""}
         </td>
       </tr>
     `).join("") || `<tr><td colspan="7" class="muted">No buckets match filter.</td></tr>`;
@@ -239,20 +295,20 @@
       $("bp-cancel-edit-btn").classList.add("hidden");
       const isAdmin = roleRank[state.user.role] >= roleRank.admin;
       const rules = det.plainRules || [];
-      $("bucket-effective-summary").innerHTML = (det.policySummary || []).map((line) => `<li>${escapeHTML(line)}</li>`).join("") ||
-        `<li class="muted">No policy summary available.</li>`;
+      $("bucket-effective-summary").innerHTML = (det.policySummary || []).map((line) => `<li>${escapeHTML(translatePolicyText(line))}</li>`).join("") ||
+        `<li class="muted">${isEs() ? "Sin resumen de política disponible." : "No policy summary available."}</li>`;
       $("bucket-plain-tbody").innerHTML = rules.map((r, idx) => `
         <tr>
           <td>${idx + 1}</td>
           <td class="mono">${escapeHTML(r.sid || "-")}</td>
           <td><span class="badge ${r.effect === "Deny" ? "sudo" : "standard-user"}">${escapeHTML(r.effect)}</span></td>
-          <td class="small">${escapeHTML(r.summary)}</td>
+          <td class="small">${escapeHTML(translatePolicyText(r.summary))}</td>
           <td class="actions">
-            ${isAdmin ? `<button class="btn small-btn bp-edit-stmt" data-idx="${idx}">Edit</button>
-            <button class="btn danger small-btn bp-del-stmt" data-idx="${idx}">Delete</button>` : `<span class="muted small">Read-only</span>`}
+            ${isAdmin ? `<button class="btn small-btn bp-edit-stmt" data-idx="${idx}">${escapeHTML(t("btn_edit"))}</button>
+            <button class="btn danger small-btn bp-del-stmt" data-idx="${idx}">${escapeHTML(t("btn_delete"))}</button>` : `<span class="muted small">Read-only</span>`}
           </td>
         </tr>
-      `).join("") || `<tr><td colspan="5" class="muted">No bucket policy statements defined on this bucket.</td></tr>`;
+      `).join("") || `<tr><td colspan="5" class="muted">${isEs() ? "No hay declaraciones de política definidas en este bucket." : "No bucket policy statements defined on this bucket."}</td></tr>`;
 
       document.querySelectorAll(".bp-edit-stmt").forEach((btn) => btn.onclick = () => {
         const idx = Number(btn.dataset.idx);
@@ -292,10 +348,48 @@
         } catch (e) { showToast(e.message, "error"); }
       });
 
-      const rwLines = (det.matchingRwRules || []).map((s) => `<li>${escapeHTML(s)}</li>`);
-      $("bucket-rw-summary").innerHTML = rwLines.length
-        ? `<ul class="plain-list">${rwLines.join("")}</ul>`
-        : `<span class="muted">No custom R/W rules matching this bucket yet.</span>`;
+      if ($("bucket-rw-tbody")) {
+        const rwRes = await api("/api/v1/rwrules").catch(() => ({ rules: [] }));
+        const bucketRules = (rwRes.rules || []).filter((r) => !r.bucket || r.bucket === "*" || r.bucket === bucket);
+        $("bucket-rw-tbody").innerHTML = bucketRules.map((r) => `
+          <tr>
+            <td><strong>${escapeHTML(r.name)}</strong></td>
+            <td class="small"><span class="badge ${r.effect === "deny" ? "sudo" : "standard-user"}">${escapeHTML((r.effect || "deny").toUpperCase())}</span> ${escapeHTML(describeRWRuleLocal(r))}</td>
+            <td><span class="badge ${r.enabled ? "standard-user" : ""}">${escapeHTML(r.enabled ? t("status_active") : t("status_disabled"))}</span></td>
+            <td class="actions">
+              ${isAdmin ? `
+                <button class="btn small-btn brw-edit" data-id="${escapeHTML(r.id)}">${escapeHTML(t("btn_edit"))}</button>
+                <button class="btn small-btn brw-toggle" data-id="${escapeHTML(r.id)}">${escapeHTML(r.enabled ? t("btn_disable") : t("btn_enable"))}</button>
+                <button class="btn danger small-btn brw-del" data-id="${escapeHTML(r.id)}">${escapeHTML(t("btn_delete"))}</button>
+              ` : `<span class="muted small">-</span>`}
+            </td>
+          </tr>
+        `).join("") || `<tr><td colspan="4" class="muted">${isEs() ? "No hay reglas R/W personalizadas para este bucket." : "No custom R/W rules matching this bucket yet."}</td></tr>`;
+
+        const byId = new Map(bucketRules.map((r) => [r.id, r]));
+        document.querySelectorAll(".brw-edit").forEach((b) => b.onclick = () => {
+          const rule = byId.get(b.dataset.id);
+          if (rule) openRWWizard(rule, { stayInBucket: true });
+        });
+        document.querySelectorAll(".brw-toggle").forEach((b) => b.onclick = async () => {
+          const rule = byId.get(b.dataset.id);
+          if (!rule) return;
+          try {
+            rule.enabled = !rule.enabled;
+            await api("/api/v1/rwrules", { method: "POST", json: rule });
+            showToast(rule.enabled ? t("status_active") : t("status_disabled"), "success");
+            loadBucketInspector(bucket);
+          } catch (e) { showToast(e.message, "error"); }
+        });
+        document.querySelectorAll(".brw-del").forEach((b) => b.onclick = async () => {
+          if (!confirm(isEs() ? "¿Eliminar esta regla R/W?" : "Delete R/W rule?")) return;
+          try {
+            await api(`/api/v1/rwrules/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" });
+            showToast(isEs() ? "Regla eliminada" : "Rule deleted", "success");
+            loadBucketInspector(bucket);
+          } catch (e) { showToast(e.message, "error"); }
+        });
+      }
     } catch (e) { showToast(e.message, "error"); }
   }
 
@@ -585,44 +679,122 @@
     const bucket = $("rw-bucket").value || "*";
     const prefix = $("rw-prefix").value ? `/${$("rw-prefix").value}` : "";
     const principal = $("rw-principal-select").value || "*";
-    const cidr = $("rw-cidrs").value ? ` from IP [${$("rw-cidrs").value}]` : "";
-    const ua = $("rw-uas").value ? ($("rw-ua-mode").value === "require" ? ` if User-Agent NOT in [${$("rw-uas").value}]` : ` for User-Agent [${$("rw-uas").value}]`) : "";
+    const cidr = $("rw-cidrs").value ? ` ${isEs() ? "desde IP" : "from IP"} [${$("rw-cidrs").value}]` : "";
+    const ua = $("rw-uas").value ? ($("rw-ua-mode").value === "require"
+      ? ` ${isEs() ? "si User-Agent NO está en" : "if User-Agent NOT in"} [${$("rw-uas").value}]`
+      : ` ${isEs() ? "para User-Agent" : "for User-Agent"} [${$("rw-uas").value}]`) : "";
     const exts = getCheckedExtensions();
-    const extTxt = exts.length ? ($("rw-ext-mode").value === "require" ? ` if ext NOT in [${exts.join(", ")}]` : ` for ext [${exts.join(", ")}]`) : "";
-    const rx = $("rw-regex").value ? ($("rw-regex-mode").value === "require" ? ` if key does NOT match ${$("rw-regex").value}` : ` matching ${$("rw-regex").value}`) : "";
-    const owner = $("rw-owner").checked ? " (including Root/Owner)" : "";
-    $("rw-live-preview").innerHTML = `<strong>Rule Preview:</strong> <span class="badge ${effect === "DENY" ? "sudo" : "standard-user"}">${escapeHTML(effect)}</span> [${escapeHTML(ops)}] on <strong>${escapeHTML(bucket + prefix)}</strong> for <strong>${escapeHTML(principal)}</strong>${escapeHTML(cidr)}${escapeHTML(ua)}${escapeHTML(extTxt)}${escapeHTML(rx)}${escapeHTML(owner)}`;
+    const extTxt = exts.length ? ($("rw-ext-mode").value === "require"
+      ? ` ${isEs() ? "si extensión NO está en" : "if ext NOT in"} [${exts.join(", ")}]`
+      : ` ${isEs() ? "para extensiones" : "for ext"} [${exts.join(", ")}]`) : "";
+    const rx = $("rw-regex").value ? ($("rw-regex-mode").value === "require"
+      ? ` ${isEs() ? "si la ruta NO cumple" : "if key does NOT match"} ${$("rw-regex").value}`
+      : ` ${isEs() ? "si la ruta cumple" : "matching"} ${$("rw-regex").value}`) : "";
+    const owner = $("rw-owner").checked ? ` (${isEs() ? "incluyendo Root/Owner" : "including Root/Owner"})` : "";
+    const label = isEs() ? "Vista previa de la regla:" : "Rule preview:";
+    const onWord = isEs() ? "en" : "on";
+    const forWord = isEs() ? "para" : "for";
+    $("rw-live-preview").innerHTML = `<strong>${label}</strong> <span class="badge ${effect === "DENY" ? "sudo" : "standard-user"}">${escapeHTML(effect)}</span> [${escapeHTML(ops)}] ${onWord} <strong>${escapeHTML(bucket + prefix)}</strong> ${forWord} <strong>${escapeHTML(principal)}</strong>${escapeHTML(cidr)}${escapeHTML(ua)}${escapeHTML(extTxt)}${escapeHTML(rx)}${escapeHTML(owner)}`;
+  }
+
+  function setWizardStep(step) {
+    state.rwWizardStep = Math.max(1, Math.min(4, step));
+    document.querySelectorAll(".wizard-step").forEach((el) => {
+      const s = Number(el.dataset.step);
+      el.classList.toggle("active", s === state.rwWizardStep);
+      el.classList.toggle("done", s < state.rwWizardStep);
+    });
+    for (let i = 1; i <= 4; i++) {
+      $(`rw-wiz-pane-${i}`).classList.toggle("hidden", i !== state.rwWizardStep);
+    }
+    $("rw-wiz-prev").classList.toggle("hidden", state.rwWizardStep === 1);
+    $("rw-wiz-next").classList.toggle("hidden", state.rwWizardStep === 4);
+    $("rw-save-btn").classList.toggle("hidden", state.rwWizardStep !== 4);
+    if (state.rwWizardStep === 4) updateRWPreview();
+  }
+
+  function closeRWWizard() {
+    $("rw-wizard-modal").classList.add("hidden");
+    state.editingRuleId = "";
+    state.rwWizardStayInBucket = false;
+  }
+
+  async function openRWWizard(rule = null, opts = {}) {
+    await populateBucketAndUserSelects();
+    state.editingRuleId = (rule && rule.id) ? rule.id : "";
+    state.rwWizardStayInBucket = Boolean(opts.stayInBucket);
+    $("rw-wiz-title").textContent = state.editingRuleId ? t("wiz_title_edit") : t("wiz_title_new");
+
+    $("rw-name").value = (rule && rule.name) || "";
+    $("rw-effect").value = (rule && rule.effect) || "deny";
+    const opsStr = (rule && Array.isArray(rule.operations) && rule.operations.length) ? rule.operations.join(",") : "write,delete";
+    $("rw-op").value = Array.from($("rw-op").options).some((o) => o.value === opsStr) ? opsStr : "write,delete";
+    $("rw-bucket").value = (rule && rule.bucket) || opts.defaultBucket || "*";
+    $("rw-prefix").value = (rule && rule.prefix) || "";
+    $("rw-principal-select").value = (rule && rule.principals && rule.principals[0]) || "*";
+    $("rw-cidrs").value = (rule && Array.isArray(rule.sourceCidrs)) ? rule.sourceCidrs.join(", ") : "";
+    $("rw-uas").value = (rule && Array.isArray(rule.userAgents)) ? rule.userAgents.join(", ") : "";
+    $("rw-ua-mode").value = (rule && rule.userAgentMode) || "forbid";
+    $("rw-regex").value = (rule && rule.keyRegex) || "";
+    $("rw-regex-mode").value = (rule && rule.keyRegexMode) || "require";
+    if ($("rw-regex-preset")) $("rw-regex-preset").value = "";
+    $("rw-owner").checked = rule && rule.enforceOnOwner !== undefined ? Boolean(rule.enforceOnOwner) : true;
+    $("rw-ext-mode").value = (rule && rule.extensionsMode) || "require";
+
+    const extsSet = new Set((rule && Array.isArray(rule.allowedExtensions)) ? rule.allowedExtensions.map((x) => x.toLowerCase()) : []);
+    document.querySelectorAll(".rw-cat-cb").forEach((cb) => {
+      const catExts = (FILE_CATEGORIES[cb.value]?.exts || []);
+      cb.checked = catExts.some((ex) => extsSet.has(ex));
+    });
+    renderExtensionBoxes(false);
+    if (extsSet.size > 0) {
+      document.querySelectorAll(".rw-ext-cb").forEach((cb) => {
+        cb.checked = extsSet.has(cb.value);
+      });
+    }
+    updateRWPreview();
+    setWizardStep(opts.startStep || 1);
+    $("rw-wizard-modal").classList.remove("hidden");
   }
 
   async function loadRWRules() {
     try {
-      await populateBucketAndUserSelects();
-      updateRWPreview();
       const data = await api("/api/v1/rwrules");
       const rules = data.rules || [];
       $("rw-tbody").innerHTML = rules.map((r) => `
         <tr>
           <td><strong>${escapeHTML(r.name)}</strong></td>
-          <td class="small"><span class="badge ${r.effect === "deny" ? "sudo" : "standard-user"}">${escapeHTML((r.effect || "deny").toUpperCase())}</span> ${escapeHTML(r.plainSummary)}</td>
-          <td><span class="badge ${r.enabled ? "standard-user" : ""}">${r.enabled ? "Active" : "Disabled"}</span></td>
+          <td class="small"><span class="badge ${r.effect === "deny" ? "sudo" : "standard-user"}">${escapeHTML((r.effect || "deny").toUpperCase())}</span> ${escapeHTML(describeRWRuleLocal(r))}</td>
+          <td><span class="badge ${r.enabled ? "standard-user" : ""}">${escapeHTML(r.enabled ? t("status_active") : t("status_disabled"))}</span></td>
           <td class="actions">
-            <button class="btn small-btn rw-toggle" data-id="${escapeHTML(r.id)}">${r.enabled ? "Disable" : "Enable"}</button>
-            <button class="btn danger small-btn rw-del" data-id="${escapeHTML(r.id)}">Delete</button>
+            <button class="btn small-btn rw-edit" data-id="${escapeHTML(r.id)}">${escapeHTML(t("btn_edit"))}</button>
+            <button class="btn small-btn rw-toggle" data-id="${escapeHTML(r.id)}">${escapeHTML(r.enabled ? t("btn_disable") : t("btn_enable"))}</button>
+            <button class="btn danger small-btn rw-del" data-id="${escapeHTML(r.id)}">${escapeHTML(t("btn_delete"))}</button>
           </td>
         </tr>
-      `).join("") || `<tr><td colspan="4" class="muted">No custom R/W rules configured yet.</td></tr>`;
+      `).join("") || `<tr><td colspan="4" class="muted">${isEs() ? "No hay reglas R/W configuradas todavía." : "No custom R/W rules configured yet."}</td></tr>`;
       const byId = new Map(rules.map((r) => [r.id, r]));
+      document.querySelectorAll(".rw-edit").forEach((b) => b.onclick = () => {
+        const rule = byId.get(b.dataset.id);
+        if (rule) openRWWizard(rule, { stayInBucket: false });
+      });
       document.querySelectorAll(".rw-toggle").forEach((b) => b.onclick = async () => {
         const rule = byId.get(b.dataset.id);
         if (!rule) return;
-        rule.enabled = !rule.enabled;
-        await api("/api/v1/rwrules", { method: "POST", json: rule });
-        loadRWRules();
+        try {
+          rule.enabled = !rule.enabled;
+          await api("/api/v1/rwrules", { method: "POST", json: rule });
+          showToast(rule.enabled ? t("status_active") : t("status_disabled"), "success");
+          loadRWRules();
+        } catch (e) { showToast(e.message, "error"); }
       });
       document.querySelectorAll(".rw-del").forEach((b) => b.onclick = async () => {
-        if (!confirm("Delete R/W rule?")) return;
-        await api(`/api/v1/rwrules/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" });
-        loadRWRules();
+        if (!confirm(isEs() ? "¿Eliminar regla R/W?" : "Delete R/W rule?")) return;
+        try {
+          await api(`/api/v1/rwrules/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" });
+          showToast(isEs() ? "Regla eliminada" : "Rule deleted", "success");
+          loadRWRules();
+        } catch (e) { showToast(e.message, "error"); }
       });
     } catch (e) { showToast(e.message, "error"); }
   }
@@ -792,14 +964,9 @@
     setLoggedOut();
   };
 
-  $("goto-rwrules-btn").onclick = () => switchTab("rwrules");
   if ($("add-bucket-rwrule-btn")) {
-    $("add-bucket-rwrule-btn").onclick = async () => {
-      const b = state.currentBucket || "*";
-      switchTab("rwrules");
-      await populateBucketAndUserSelects();
-      $("rw-bucket").value = b;
-      updateRWPreview();
+    $("add-bucket-rwrule-btn").onclick = () => {
+      openRWWizard(null, { defaultBucket: state.currentBucket || "*", stayInBucket: true });
     };
   }
 
@@ -1019,66 +1186,68 @@
     cb.onchange = () => renderExtensionBoxes(false);
   });
 
-  $("tpl-protect-folder").onclick = () => {
-    $("rw-name").value = "Protect folder from writes";
-    $("rw-effect").value = "deny";
-    $("rw-op").value = "write,delete";
-    $("rw-prefix").value = "dd/*";
-    $("rw-principal-select").value = "*";
-    $("rw-cidrs").value = "";
-    $("rw-regex").value = "";
-    $("rw-regex-mode").value = "forbid";
-    $("rw-owner").checked = true;
-    updateRWPreview();
-  };
-  $("tpl-folder-regex").onclick = () => {
-    $("rw-name").value = "Require 10-digit 535/536 folder";
-    $("rw-effect").value = "deny";
-    $("rw-op").value = "write";
-    $("rw-prefix").value = "";
-    $("rw-principal-select").value = "*";
-    $("rw-cidrs").value = "";
-    $("rw-uas").value = "";
-    $("rw-ua-mode").value = "forbid";
-    $("rw-regex").value = "^(535|536)[0-9]{7}(/|$)";
-    $("rw-regex-mode").value = "require";
-    $("rw-owner").checked = true;
-    updateRWPreview();
-  };
-  $("tpl-block-ua").onclick = () => {
-    $("rw-name").value = "Block specific User-Agents";
-    $("rw-effect").value = "deny";
-    $("rw-op").value = "read,write,delete,list";
-    $("rw-prefix").value = "*";
-    $("rw-principal-select").value = "*";
-    $("rw-cidrs").value = "";
-    $("rw-uas").value = "curl, python-requests";
-    $("rw-ua-mode").value = "forbid";
-    $("rw-regex").value = "";
-    $("rw-regex-mode").value = "forbid";
-    $("rw-owner").checked = true;
-    updateRWPreview();
-  };
-  $("tpl-block-ip").onclick = () => {
-    $("rw-name").value = "Block CIDR on bucket";
-    $("rw-effect").value = "deny";
-    $("rw-op").value = "read,write,delete,list";
-    $("rw-prefix").value = "*";
-    $("rw-principal-select").value = "*";
-    $("rw-cidrs").value = "198.51.100.0/24";
-    $("rw-owner").checked = false;
-    updateRWPreview();
-  };
-  $("tpl-allow-read").onclick = () => {
-    $("rw-name").value = "Allow read-only on prefix";
-    $("rw-effect").value = "allow";
-    $("rw-op").value = "read";
-    $("rw-prefix").value = "public/*";
-    $("rw-principal-select").value = "*";
-    $("rw-cidrs").value = "";
-    $("rw-owner").checked = false;
-    updateRWPreview();
-  };
+  if ($("rw-new-btn")) $("rw-new-btn").onclick = () => openRWWizard(null, { stayInBucket: false });
+  if ($("rw-wiz-close")) $("rw-wiz-close").onclick = closeRWWizard;
+  if ($("rw-wiz-cancel")) $("rw-wiz-cancel").onclick = closeRWWizard;
+  if ($("rw-wiz-prev")) $("rw-wiz-prev").onclick = () => setWizardStep(state.rwWizardStep - 1);
+  if ($("rw-wiz-next")) $("rw-wiz-next").onclick = () => setWizardStep(state.rwWizardStep + 1);
+  document.querySelectorAll(".wizard-step").forEach((el) => {
+    el.onclick = () => setWizardStep(Number(el.dataset.step));
+  });
+  if ($("rw-regex-preset")) {
+    $("rw-regex-preset").onchange = () => {
+      if ($("rw-regex-preset").value) {
+        $("rw-regex").value = $("rw-regex-preset").value;
+        $("rw-regex-mode").value = "require";
+      }
+      updateRWPreview();
+    };
+  }
+
+  $("tpl-protect-folder").onclick = () => openRWWizard({
+    name: isEs() ? "Proteger carpeta contra escritura" : "Protect folder from writes",
+    effect: "deny",
+    operations: ["write", "delete"],
+    prefix: "dd/*",
+    principals: ["*"],
+    enforceOnOwner: true
+  }, { startStep: 1 });
+  $("tpl-folder-regex").onclick = () => openRWWizard({
+    name: isEs() ? "Exigir carpeta 10 dígitos (535/536)" : "Require 10-digit 535/536 folder",
+    effect: "deny",
+    operations: ["write"],
+    principals: ["*"],
+    keyRegex: "^(535|536)[0-9]{7}(/|$)",
+    keyRegexMode: "require",
+    enforceOnOwner: true
+  }, { startStep: 2 });
+  $("tpl-block-ua").onclick = () => openRWWizard({
+    name: isEs() ? "Bloquear User-Agents específicos" : "Block specific User-Agents",
+    effect: "deny",
+    operations: ["read", "write", "delete", "list"],
+    prefix: "*",
+    principals: ["*"],
+    userAgents: ["curl", "python-requests"],
+    userAgentMode: "forbid",
+    enforceOnOwner: true
+  }, { startStep: 3 });
+  $("tpl-block-ip").onclick = () => openRWWizard({
+    name: isEs() ? "Bloquear CIDR en bucket" : "Block CIDR on bucket",
+    effect: "deny",
+    operations: ["read", "write", "delete", "list"],
+    prefix: "*",
+    principals: ["*"],
+    sourceCidrs: ["198.51.100.0/24"],
+    enforceOnOwner: false
+  }, { startStep: 3 });
+  $("tpl-allow-read").onclick = () => openRWWizard({
+    name: isEs() ? "Permitir solo lectura en prefijo" : "Allow read-only on prefix",
+    effect: "allow",
+    operations: ["read"],
+    prefix: "public/*",
+    principals: ["*"],
+    enforceOnOwner: false
+  }, { startStep: 1 });
 
   $("rw-save-btn").onclick = async () => {
     const ops = $("rw-op").value.split(",").filter(Boolean);
@@ -1086,30 +1255,34 @@
     const cidrs = $("rw-cidrs").value.split(",").map((s) => s.trim()).filter(Boolean);
     const uas = $("rw-uas").value.split(",").map((s) => s.trim()).filter(Boolean);
     const exts = getCheckedExtensions();
+    const stayInBucket = state.rwWizardStayInBucket;
+    const payload = {
+      name: $("rw-name").value,
+      enabled: true,
+      effect: $("rw-effect").value,
+      operations: ops,
+      bucket: $("rw-bucket").value || "*",
+      prefix: $("rw-prefix").value || "",
+      keyRegex: $("rw-regex").value.trim(),
+      keyRegexMode: $("rw-regex-mode").value,
+      allowedExtensions: exts,
+      extensionsMode: $("rw-ext-mode").value,
+      userAgents: uas,
+      userAgentMode: $("rw-ua-mode").value,
+      principals: [principal],
+      sourceCidrs: cidrs,
+      enforceOnOwner: $("rw-owner").checked
+    };
+    if (state.editingRuleId) payload.id = state.editingRuleId;
     try {
-      await api("/api/v1/rwrules", {
-        method: "POST",
-        json: {
-          name: $("rw-name").value,
-          enabled: true,
-          effect: $("rw-effect").value,
-          operations: ops,
-          bucket: $("rw-bucket").value || "*",
-          prefix: $("rw-prefix").value || "",
-          keyRegex: $("rw-regex").value.trim(),
-          keyRegexMode: $("rw-regex-mode").value,
-          allowedExtensions: exts,
-          extensionsMode: $("rw-ext-mode").value,
-          userAgents: uas,
-          userAgentMode: $("rw-ua-mode").value,
-          principals: [principal],
-          sourceCidrs: cidrs,
-          enforceOnOwner: $("rw-owner").checked
-        }
-      });
-      $("rw-name").value = "";
-      showToast("Custom R/W rule saved", "success");
-      loadRWRules();
+      await api("/api/v1/rwrules", { method: "POST", json: payload });
+      showToast(isEs() ? "Regla R/W guardada" : "Custom R/W rule saved", "success");
+      closeRWWizard();
+      if (stayInBucket && state.currentBucket) {
+        loadBucketInspector(state.currentBucket);
+      } else {
+        loadRWRules();
+      }
     } catch (e) { showToast(e.message, "error"); }
   };
 

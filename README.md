@@ -17,7 +17,7 @@
    - **Cluster Telemetry & Logs:** Direct cached node/drive/capacity overview, active console sessions, activity audit log, and server logs.
    - **Buckets, Files & Ghost-Folder Cleanup:** Full object browser with upload/download/delete, including `DeletePrefix` cleanup for empty directory markers.
    - **IAM & Access Keys Management:** Manage MinIO S3 users (create, enable/disable, delete, attach IAM policies), root key visibility, and per-user service accounts.
-   - **Plain-Language Bucket Policy Explainer:** Consolidates multi-resource statements and translates `Condition` blocks (such as `aws:SourceIp`) into human-readable descriptions alongside inline Edit/Delete controls.
+   - **4-Step R/W Rule Wizard & In-Context Bucket Editing:** Guided wizard for creating and editing R/W rules either globally or directly inside a bucket's `R/W rules` tab without losing context.
 3. **Custom Seamless Read/Write Rules (`internal/rwrules`) & Explicit `Deny` Fix:**
    - Fixed upstream MinIO behavior where Bucket Policy `Deny` statements could be bypassed by authenticated IAM requests (`cmd/auth-handler.go`, `cmd/bucket-handlers.go`).
    - Added `.minio.sys/config/rw-rules.json` rules enforced across all S3 paths (`PutObject`, `Multipart`, `CopyObject`, `PostPolicy`) and Admin Console operations, supporting:
