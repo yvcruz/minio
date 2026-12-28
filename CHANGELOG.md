@@ -2,6 +2,13 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.8-yvcruz.1] - 2026-12-28
+
+### Improved
+- **Cluster Overview KPI Dashboard & Compact Metadata Strip (`internal/adminconsole/ui`):**
+  - Redesigned the top of `Cluster overview` into 4 color-coded KPI cards (**Cluster health**, **Erasure drives**, **Capacity used**, **Stored data**) with status badges and progress bars (green/amber/red thresholds).
+  - Moved `Fork`, `Release`, `Commit`, and `Storage layer` metadata into a compact, unobtrusive status strip beneath the KPI cards so operational health takes visual priority while keeping release info visible.
+
 ## [0.6.7-yvcruz.1] - 2026-12-28
 
 ### Improved & Added

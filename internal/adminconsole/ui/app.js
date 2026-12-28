@@ -189,24 +189,61 @@
     try {
       const info = await api("/api/v1/cluster/info");
       $("fork-version-badge").textContent = `v${info.forkVersion || ""}`;
+
+      if ($("cluster-meta-strip")) {
+        $("cluster-meta-strip").innerHTML = `
+          <span><strong>Fork:</strong> v${escapeHTML(info.forkVersion || "-")}</span>
+          <span><strong>Release:</strong> <span class="mono">${escapeHTML(info.releaseTag || "-")}</span></span>
+          <span><strong>Commit:</strong> <code>${escapeHTML((info.commitId || "").slice(0, 12) || "-")}</code></span>
+          <span><strong>${isEs() ? "Capa de almacenamiento" : "Storage layer"}:</strong> ${info.objectLayerOk ? t("state_online") : (isEs() ? "Inicializando" : "Initializing")}</span>
+        `;
+      }
+
       const renderCards = (det) => {
+        const nodes = det ? (det.nodes || []) : [];
+        const nodesOnline = nodes.filter((n) => n.state === "online").length;
+        const nodesTotal = nodes.length;
+        const hasOffline = det && det.offlineDrives > 0;
+        const healthClass = !det ? "kpi-info" : (hasOffline ? "kpi-warn" : "kpi-healthy");
+        const healthText = !det ? t("kpi_loading") : (hasOffline ? t("system_degraded") : t("system_healthy"));
+
+        const onlineDrives = det ? (det.onlineDrives || 0) : 0;
+        const offlineDrives = det ? (det.offlineDrives || 0) : 0;
+        const totalDrives = onlineDrives + offlineDrives;
+        const drivePct = totalDrives > 0 ? (onlineDrives / totalDrives) * 100 : 0;
+        const driveFillClass = offlineDrives > 0 ? "progress-fill-warn" : "progress-fill-ok";
+
         const pct = det && det.totalCapacity > 0 ? Math.min(100, (det.usedCapacity / det.totalCapacity) * 100) : 0;
-        const capHTML = det
-          ? `${formatBytes(det.usedCapacity)} / ${formatBytes(det.totalCapacity)} (${pct.toFixed(1)}%)<div class="progress-track"><div class="progress-fill" style="width:${pct.toFixed(1)}%"></div></div>`
-          : "Loading...";
-        const cards = [
-          ["Fork Version", escapeHTML(info.forkVersion)],
-          ["Release Tag", escapeHTML(info.releaseTag)],
-          ["Capacity Used", capHTML],
-          ["Drives", det ? `${det.onlineDrives} online / ${det.offlineDrives} offline` : "Loading..."],
-          ["Objects / Versions", det ? `${det.objectsCount} / ${det.versionsCount}` : "Loading..."],
-          ["Buckets", escapeHTML(info.bucketCount)],
-          ["Storage Layer", info.objectLayerOk ? "Online" : "Initializing"],
-          ["Commit ID", `<code>${escapeHTML((info.commitId || "").slice(0, 12))}</code>`]
-        ];
-        $("cluster-cards").innerHTML = cards.map(([k, v]) =>
-          `<div class="stat-card"><div class="stat-label">${escapeHTML(k)}</div><div class="stat-value">${v}</div></div>`
-        ).join("");
+        const freeBytes = det && det.totalCapacity > det.usedCapacity ? (det.totalCapacity - det.usedCapacity) : 0;
+        const capFillClass = pct >= 90 ? "progress-fill-danger" : (pct >= 75 ? "progress-fill-warn" : "");
+        const capCardClass = pct >= 90 ? "kpi-danger" : (pct >= 75 ? "kpi-warn" : "kpi-info");
+
+        const fmtNum = (n) => Number(n || 0).toLocaleString();
+
+        $("cluster-cards").innerHTML = `
+          <div class="kpi-card ${healthClass}">
+            <div class="kpi-head"><span>${escapeHTML(t("kpi_health"))}</span><span class="badge ${hasOffline ? "warn" : "standard-user"}">${escapeHTML(healthText)}</span></div>
+            <div class="kpi-big">${det ? `${nodesOnline} / ${nodesTotal}` : "-"}</div>
+            <div class="kpi-sub">${escapeHTML(t("kpi_nodes_online"))} · IAM ${info.iamInitialized ? "OK" : "-"}</div>
+          </div>
+          <div class="kpi-card ${offlineDrives > 0 ? "kpi-warn" : "kpi-healthy"}">
+            <div class="kpi-head"><span>${escapeHTML(t("kpi_drives"))}</span><span class="badge ${offlineDrives > 0 ? "warn" : "standard-user"}">${det ? `${drivePct.toFixed(0)}%` : "-"}</span></div>
+            <div class="kpi-big">${det ? `${onlineDrives} / ${totalDrives}` : t("kpi_loading")}</div>
+            <div class="kpi-sub">${det ? `${onlineDrives} ${t("kpi_drives_online")} · ${offlineDrives} ${t("state_offline").toLowerCase()}` : ""}</div>
+            <div class="progress-track-lg"><div class="${driveFillClass}" style="width:${drivePct.toFixed(1)}%"></div></div>
+          </div>
+          <div class="kpi-card ${capCardClass}">
+            <div class="kpi-head"><span>${escapeHTML(t("kpi_capacity"))}</span><span class="badge">${det ? `${pct.toFixed(1)}%` : "-"}</span></div>
+            <div class="kpi-big">${det ? formatBytes(det.usedCapacity) : t("kpi_loading")}</div>
+            <div class="kpi-sub">${det ? `${formatBytes(det.totalCapacity)} total · ${formatBytes(freeBytes)} ${t("kpi_free")}` : ""}</div>
+            <div class="progress-track-lg"><div class="progress-fill ${capFillClass}" style="width:${pct.toFixed(1)}%"></div></div>
+          </div>
+          <div class="kpi-card kpi-info">
+            <div class="kpi-head"><span>${escapeHTML(t("kpi_objects"))}</span><span class="badge admin">${escapeHTML(info.bucketCount)} buckets</span></div>
+            <div class="kpi-big">${det ? fmtNum(det.objectsCount) : t("kpi_loading")}</div>
+            <div class="kpi-sub">${det ? `${t("kpi_objects_lbl")} · ${fmtNum(det.versionsCount)} ${t("kpi_versions_lbl")}` : ""}</div>
+          </div>
+        `;
       };
       renderCards(null);
 
@@ -224,7 +261,8 @@
             <td>${n.drivesOk}/${n.drivesTotal} OK</td>
             <td class="small">${(n.drives || []).map((d) => {
               const dp = d.totalSpace > 0 ? Math.min(100, (d.usedSpace / d.totalSpace) * 100) : 0;
-              return `<div style="margin-bottom:6px;"><code>${escapeHTML(d.path)}</code> (${escapeHTML(d.state)}, ${formatBytes(d.usedSpace)}/${formatBytes(d.totalSpace)})<div class="progress-track"><div class="progress-fill" style="width:${dp.toFixed(1)}%"></div></div></div>`;
+              const dState = d.state === "ok" || d.state === "online" ? t("state_online") : escapeHTML(d.state);
+              return `<div style="margin-bottom:6px;"><code>${escapeHTML(d.path)}</code> (${escapeHTML(dState)}, ${formatBytes(d.usedSpace)}/${formatBytes(d.totalSpace)})<div class="progress-track"><div class="progress-fill" style="width:${dp.toFixed(1)}%"></div></div></div>`;
             }).join("")}</td>
           </tr>
         `).join("");
