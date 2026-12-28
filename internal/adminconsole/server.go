@@ -316,9 +316,23 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, _ *session
 func (s *Server) handleMe(w http.ResponseWriter, _ *http.Request, claims *sessionClaims, user *ConsoleUser) {
 	u := *user
 	u.PasswordHash = ""
+	s.actMu.Lock()
+	personal := make([]ConsoleActivityEntry, 0, 10)
+	for _, a := range s.activity {
+		if a.Username == user.Username {
+			personal = append(personal, a)
+			if len(personal) >= 10 {
+				break
+			}
+		}
+	}
+	s.actMu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"user":      u,
-		"csrfToken": claims.CSRF,
+		"user":           u,
+		"csrfToken":      claims.CSRF,
+		"sessionExpires": time.Unix(claims.Exp, 0).UTC(),
+		"tlsActive":      s.tlsOn,
+		"recentActivity": personal,
 	})
 }
 

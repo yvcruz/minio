@@ -2,6 +2,12 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.4.5-yvcruz.1] - 2026-12-28
+
+### Improved
+- **Enterprise Light-Theme UI & My Account Security Center:** Upgraded `internal/adminconsole/ui/*` (`styles.css`, `index.html`, `app.js`) with grouped sidebar navigation, user avatar chip, cluster & per-drive capacity progress bars, live bucket/folder search filters, and color-coded status badges/toasts.
+- **Deepened `My Account` & `/api/v1/auth/me`:** Added profile & role privileges matrix, allowed bucket scope, session security posture (`HMAC-SHA256 HttpOnly`, CSRF, TLS status, session expiration), and personal recent activity log.
+
 ## [0.4.4-yvcruz.1] - 2026-12-28
 
 ### Fixed & Improved
