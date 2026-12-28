@@ -2,6 +2,11 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.6-yvcruz.1] - 2026-12-28
+
+### Fixed
+- **GitHub Actions Node.js 24 Compatibility:** Upgraded `actions/checkout` and `actions/setup-go` to `v7` (native Node.js 24 runtime) and replaced `softprops/action-gh-release` with native `gh release create` in `.github/workflows/fork-release.yml` to eliminate Node.js 20 deprecation warnings.
+
 ## [0.6.5-yvcruz.1] - 2026-12-28
 
 ### Added & Changed

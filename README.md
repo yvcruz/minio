@@ -68,7 +68,7 @@ This fork preserves 100% compatibility with official MinIO disk formats (`format
 
 ## CI/CD & Releases (GitHub & GitLab)
 
-- **GitHub (`.github/workflows/fork-release.yml`):** Automatically runs tests on pushes/PRs and builds/publishes `linux/amd64`, `linux/arm64`, and `windows/amd64` binaries with `.sha256` checksums whenever a `v*` tag is pushed.
+- **GitHub (`.github/workflows/fork-release.yml`):** Automatically runs tests on pushes/PRs (Node.js 24 native actions) and builds/publishes `linux/amd64`, `linux/arm64`, and `windows/amd64` binaries with `.sha256` checksums via `gh release create` whenever a `v*` tag is pushed.
 - **GitLab (`.gitlab-ci.yml`):** Runs `test` -> `build` -> `deploy` -> `release` -> `clean-up`. Environment-specific settings are kept out of the repository and configured via **GitLab CI/CD Variables**:
   - `MINIO_NODES`: Space-separated list of target cluster hostnames/IPs (if unset, `deploy` is skipped safely).
   - `SSH_PRIVATE_KEY`: Protected/masked SSH private key for `DEPLOY_USER` (defaults to `root`).
