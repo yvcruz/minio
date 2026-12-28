@@ -2,6 +2,11 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.6.12-yvcruz.1] - 2026-12-28
+
+### Fixed
+- **Local Timezone Formatting for Server Logs (`internal/adminconsole/ui/app.js`):** Converted UTC ISO-8601 server log timestamps (`...Z`) to the browser's local timezone via `new Date(l.time).toLocaleString()` in `loadMonitoring()`, matching the console activity table.
+
 ## [0.6.11-yvcruz.1] - 2026-12-28
 
 ### Fixed

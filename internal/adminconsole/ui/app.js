@@ -884,13 +884,17 @@
           <td class="small">${escapeHTML(a.action)}${a.detail ? " — " + escapeHTML(a.detail) : ""}</td>
         </tr>
       `).join("") || `<tr><td colspan="5" class="muted">${isEs() ? "Sin actividad de consola registrada aún." : "No console activity recorded yet."}</td></tr>`;
-      $("mon-logs-tbody").innerHTML = (mon.serverLogs || []).map((l) => `
+      $("mon-logs-tbody").innerHTML = (mon.serverLogs || []).map((l) => {
+        const dt = l.time ? new Date(l.time) : null;
+        const localTime = dt && !isNaN(dt.getTime()) ? dt.toLocaleString() : (l.time || "");
+        return `
         <tr>
-          <td class="small">${escapeHTML(l.time || "")}</td>
+          <td class="small">${escapeHTML(localTime)}</td>
           <td><span class="badge">${escapeHTML(l.level || "INFO")}</span></td>
           <td class="small">${escapeHTML(l.message || "")}</td>
         </tr>
-      `).join("") || `<tr><td colspan="3" class="muted">${isEs() ? "No hay logs del servidor en búfer." : "No buffered server logs available."}</td></tr>`;
+      `;
+      }).join("") || `<tr><td colspan="3" class="muted">${isEs() ? "No hay logs del servidor en búfer." : "No buffered server logs available."}</td></tr>`;
     } catch (e) { showToast(e.message, "error"); }
   }
 
