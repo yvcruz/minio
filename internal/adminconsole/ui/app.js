@@ -327,20 +327,50 @@
     });
   }
 
+  async function populateBucketAndUserSelects() {
+    const [bData, uData] = await Promise.all([
+      api("/api/v1/buckets").catch(() => ({ buckets: [] })),
+      api("/api/v1/iam/users").catch(() => ({ users: [] }))
+    ]);
+    const buckets = bData.buckets || [];
+    const users = uData.users || [];
+
+    const bucketOpts = `<option value="*">All Buckets (*)</option>` +
+      buckets.map((b) => `<option value="${escapeHTML(b.name)}">${escapeHTML(b.name)}</option>`).join("");
+    if ($("rule-bucket")) $("rule-bucket").innerHTML = bucketOpts;
+    if ($("rw-bucket")) $("rw-bucket").innerHTML = bucketOpts;
+
+    if ($("attach-ak")) {
+      $("attach-ak").innerHTML = users.map((u) => `<option value="${escapeHTML(u.accessKey)}">${escapeHTML(u.accessKey)}</option>`).join("");
+    }
+    if ($("rw-principal-select")) {
+      $("rw-principal-select").innerHTML =
+        `<option value="*">All Users (*)</option><option value="anonymous">Anonymous Only</option>` +
+        users.map((u) => `<option value="${escapeHTML(u.accessKey)}">${escapeHTML(u.accessKey)}</option>`).join("");
+    }
+  }
+
   async function loadPolicies() {
     try {
+      await populateBucketAndUserSelects();
       const data = await api("/api/v1/iam/policies");
-      $("policies-tbody").innerHTML = (data.policies || []).map((p) => `
+      const policies = data.policies || [];
+      if ($("attach-policy")) {
+        $("attach-policy").innerHTML = policies.map((p) => `<option value="${escapeHTML(p.name)}">${escapeHTML(p.name)}</option>`).join("");
+      }
+      $("policies-tbody").innerHTML = policies.map((p) => `
         <tr>
           <td><strong>${escapeHTML(p.name)}</strong></td>
-          <td class="small">${(p.plainRules || []).map((r) => escapeHTML(r.summary)).join("<br>")}</td>
+          <td class="small">${(p.plainRules || []).map((r) =>
+            `<span class="badge ${r.effect === "Deny" ? "sudo" : "standard-user"}">${escapeHTML(r.effect || "Allow")}</span> ${escapeHTML(r.summary)}`
+          ).join("<br>")}</td>
           <td class="actions">
             <button class="btn small-btn pol-edit" data-name="${escapeHTML(p.name)}">Edit</button>
             <button class="btn danger small-btn pol-del" data-name="${escapeHTML(p.name)}">Delete</button>
           </td>
         </tr>
       `).join("");
-      const byName = new Map((data.policies || []).map((p) => [p.name, p]));
+      const byName = new Map(policies.map((p) => [p.name, p]));
       document.querySelectorAll(".pol-edit").forEach((b) => b.onclick = () => {
         const p = byName.get(b.dataset.name);
         $("pol-name").value = p.name;
@@ -377,17 +407,42 @@
     renderPlainRules();
   }
 
+  function updateRWPreview() {
+    const effect = ($("rw-effect").value || "deny").toUpperCase();
+    const ops = $("rw-op").value;
+    const bucket = $("rw-bucket").value || "*";
+    const prefix = $("rw-prefix").value ? `/${$("rw-prefix").value}` : "";
+    const principal = $("rw-principal-select").value || "*";
+    const cidr = $("rw-cidrs").value ? ` from IP [${$("rw-cidrs").value}]` : "";
+    const owner = $("rw-owner").checked ? " (including Root/Owner)" : "";
+    $("rw-live-preview").innerHTML = `<strong>Rule Preview:</strong> <span class="badge ${effect === "DENY" ? "sudo" : "standard-user"}">${escapeHTML(effect)}</span> [${escapeHTML(ops)}] on <strong>${escapeHTML(bucket + prefix)}</strong> for <strong>${escapeHTML(principal)}</strong>${escapeHTML(cidr)}${escapeHTML(owner)}`;
+  }
+
   async function loadRWRules() {
     try {
+      await populateBucketAndUserSelects();
+      updateRWPreview();
       const data = await api("/api/v1/rwrules");
-      $("rw-tbody").innerHTML = (data.rules || []).map((r) => `
+      const rules = data.rules || [];
+      $("rw-tbody").innerHTML = rules.map((r) => `
         <tr>
           <td><strong>${escapeHTML(r.name)}</strong></td>
-          <td class="small">${escapeHTML(r.plainSummary)}</td>
+          <td class="small"><span class="badge ${r.effect === "deny" ? "sudo" : "standard-user"}">${escapeHTML((r.effect || "deny").toUpperCase())}</span> ${escapeHTML(r.plainSummary)}</td>
           <td>${r.enabled ? "Active" : "Disabled"}</td>
-          <td><button class="btn danger small-btn rw-del" data-id="${escapeHTML(r.id)}">Delete</button></td>
+          <td class="actions">
+            <button class="btn small-btn rw-toggle" data-id="${escapeHTML(r.id)}">${r.enabled ? "Disable" : "Enable"}</button>
+            <button class="btn danger small-btn rw-del" data-id="${escapeHTML(r.id)}">Delete</button>
+          </td>
         </tr>
-      `).join("");
+      `).join("") || `<tr><td colspan="4" class="muted">No custom R/W rules configured yet.</td></tr>`;
+      const byId = new Map(rules.map((r) => [r.id, r]));
+      document.querySelectorAll(".rw-toggle").forEach((b) => b.onclick = async () => {
+        const rule = byId.get(b.dataset.id);
+        if (!rule) return;
+        rule.enabled = !rule.enabled;
+        await api("/api/v1/rwrules", { method: "POST", json: rule });
+        loadRWRules();
+      });
       document.querySelectorAll(".rw-del").forEach((b) => b.onclick = async () => {
         if (!confirm("Delete R/W rule?")) return;
         await api(`/api/v1/rwrules/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" });
@@ -547,16 +602,18 @@
     } catch (e) { showToast(e.message); }
   };
 
-  $("protect-folder-btn").onclick = () => {
+  $("protect-folder-btn").onclick = async () => {
     const pfx = state.currentPrefix ? `${state.currentPrefix}*` : "*";
+    switchTab("rwrules");
+    await populateBucketAndUserSelects();
     $("rw-name").value = `Protect ${state.currentBucket}/${pfx}`;
     $("rw-effect").value = "deny";
     $("rw-op").value = "write,delete";
     $("rw-bucket").value = state.currentBucket;
     $("rw-prefix").value = pfx;
-    $("rw-principals").value = "*";
+    $("rw-principal-select").value = "*";
     $("rw-owner").checked = true;
-    switchTab("rwrules");
+    updateRWPreview();
   };
 
   $("create-bucket-btn").onclick = async () => {
@@ -668,9 +725,51 @@
     if (state.rootAccessKey) loadServiceAccounts(state.rootAccessKey);
   };
 
+  $("clear-plain-rules-btn").onclick = () => {
+    state.plainRules = [];
+    $("pol-json").value = "";
+    renderPlainRules();
+  };
+
+  ["rw-effect", "rw-op", "rw-bucket", "rw-prefix", "rw-principal-select", "rw-cidrs", "rw-owner"].forEach((id) => {
+    if ($(id)) $(id).addEventListener("input", updateRWPreview);
+    if ($(id)) $(id).addEventListener("change", updateRWPreview);
+  });
+
+  $("tpl-protect-folder").onclick = () => {
+    $("rw-name").value = "Protect folder from writes";
+    $("rw-effect").value = "deny";
+    $("rw-op").value = "write,delete";
+    $("rw-prefix").value = "dd/*";
+    $("rw-principal-select").value = "*";
+    $("rw-cidrs").value = "";
+    $("rw-owner").checked = true;
+    updateRWPreview();
+  };
+  $("tpl-block-ip").onclick = () => {
+    $("rw-name").value = "Block CIDR on bucket";
+    $("rw-effect").value = "deny";
+    $("rw-op").value = "read,write,delete,list";
+    $("rw-prefix").value = "*";
+    $("rw-principal-select").value = "*";
+    $("rw-cidrs").value = "10.171.20.0/24";
+    $("rw-owner").checked = false;
+    updateRWPreview();
+  };
+  $("tpl-allow-read").onclick = () => {
+    $("rw-name").value = "Allow read-only on prefix";
+    $("rw-effect").value = "allow";
+    $("rw-op").value = "read";
+    $("rw-prefix").value = "public/*";
+    $("rw-principal-select").value = "*";
+    $("rw-cidrs").value = "";
+    $("rw-owner").checked = false;
+    updateRWPreview();
+  };
+
   $("rw-save-btn").onclick = async () => {
     const ops = $("rw-op").value.split(",").filter(Boolean);
-    const principals = $("rw-principals").value.split(",").map((s) => s.trim()).filter(Boolean);
+    const principal = $("rw-principal-select").value || "*";
     const cidrs = $("rw-cidrs").value.split(",").map((s) => s.trim()).filter(Boolean);
     try {
       await api("/api/v1/rwrules", {
@@ -682,7 +781,7 @@
           operations: ops,
           bucket: $("rw-bucket").value || "*",
           prefix: $("rw-prefix").value || "",
-          principals: principals.length ? principals : ["*"],
+          principals: [principal],
           sourceCidrs: cidrs,
           enforceOnOwner: $("rw-owner").checked
         }

@@ -205,50 +205,55 @@
       <section id="tab-policies" class="tab-panel hidden">
         <div class="split-grid">
           <div class="card">
-            <h3>Saved Policies</h3>
+            <h3>Saved IAM Policies</h3>
             <table class="table">
-              <thead><tr><th>Name</th><th>Plain Summary</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Policy</th><th>What it allows / denies (Plain Language)</th><th>Actions</th></tr></thead>
               <tbody id="policies-tbody"></tbody>
             </table>
             <div class="divider"></div>
-            <h4>Attach Policy to MinIO User</h4>
+            <h4>Assign Policy to MinIO User</h4>
             <div class="inline-form">
-              <input id="attach-ak" type="text" placeholder="MinIO Access Key">
-              <input id="attach-policy" type="text" placeholder="Policy Name">
-              <button id="attach-btn" class="btn">Attach</button>
+              <select id="attach-ak"></select>
+              <select id="attach-policy"></select>
+              <button id="attach-btn" class="btn primary">Assign Policy</button>
             </div>
           </div>
 
           <div class="card">
-            <h3>Granular Policy Editor (Plain Language &harr; JSON)</h3>
-            <label>Policy Name
+            <h3>Guided Policy Builder</h3>
+            <label>1. Policy Name
               <input id="pol-name" type="text" placeholder="e.g. backups-readonly">
             </label>
             <div class="subcard">
-              <h4>Plain-Language Rule Builder</h4>
+              <h4>2. Add Rule (Plain Language)</h4>
               <div class="grid-4">
                 <select id="rule-effect"><option value="Allow">Allow</option><option value="Deny">Deny</option></select>
                 <select id="rule-level">
-                  <option value="read">Read &amp; List</option>
-                  <option value="write">Write / Upload / Delete</option>
+                  <option value="read">Read &amp; List (Get/List)</option>
+                  <option value="write">Write &amp; Delete (Put/Delete)</option>
                   <option value="readwrite">Read &amp; Write</option>
                   <option value="list">List Only</option>
                   <option value="admin">Full Bucket Admin</option>
                 </select>
-                <input id="rule-bucket" type="text" placeholder="Bucket (or *)">
-                <input id="rule-prefix" type="text" placeholder="Folder/Prefix (optional)">
+                <select id="rule-bucket"></select>
+                <input id="rule-prefix" type="text" placeholder="Folder/Prefix (optional, e.g. dd/*)">
               </div>
               <div class="actions top-gap">
-                <button id="add-plain-rule-btn" class="btn">Add Rule &rarr; Build JSON</button>
-                <button id="explain-json-btn" class="btn ghost">Explain JSON &rarr; Plain</button>
+                <button id="add-plain-rule-btn" class="btn primary small-btn">+ Add Rule</button>
+                <button id="clear-plain-rules-btn" class="btn ghost small-btn">Clear Rules</button>
               </div>
+              <div class="top-gap small"><strong>Policy Preview:</strong></div>
               <ul id="plain-rules-list" class="plain-list"></ul>
             </div>
-            <label class="top-gap">Traditional IAM Policy JSON
-              <textarea id="pol-json" rows="12" spellcheck="false"></textarea>
-            </label>
+            <details class="top-gap">
+              <summary class="small muted" style="cursor:pointer;">Advanced: Traditional IAM Policy JSON</summary>
+              <textarea id="pol-json" class="top-gap" rows="10" spellcheck="false"></textarea>
+              <div class="actions top-gap">
+                <button id="explain-json-btn" class="btn ghost small-btn">Sync JSON &rarr; Plain Preview</button>
+              </div>
+            </details>
             <div class="actions top-gap">
-              <button id="save-policy-btn" class="btn primary">Save Policy</button>
+              <button id="save-policy-btn" class="btn primary">Save IAM Policy</button>
             </div>
           </div>
         </div>
@@ -256,27 +261,52 @@
 
       <section id="tab-rwrules" class="tab-panel hidden">
         <div class="card">
-          <h3>Create Seamless Read/Write Rule (Enforced across all S3 paths)</h3>
-          <div class="grid-4">
-            <input id="rw-name" type="text" placeholder="Rule name (e.g. Protect status/dd)">
-            <select id="rw-effect"><option value="deny">DENY</option><option value="allow">ALLOW</option></select>
-            <select id="rw-op">
-              <option value="write,delete">Write &amp; Delete</option>
-              <option value="write">Write Only</option>
-              <option value="delete">Delete Only</option>
-              <option value="read">Read Only</option>
-              <option value="read,write,delete,list">All (Read/Write/Delete/List)</option>
-            </select>
-            <input id="rw-bucket" type="text" placeholder="Bucket (e.g. status or *)">
+          <div class="toolbar">
+            <h3>Seamless Read/Write Rules</h3>
+            <div class="actions">
+              <button id="tpl-protect-folder" class="btn small-btn">Template: Protect Folder (Deny Write)</button>
+              <button id="tpl-block-ip" class="btn small-btn">Template: Block IP/CIDR</button>
+              <button id="tpl-allow-read" class="btn small-btn">Template: Allow Read Prefix</button>
+            </div>
           </div>
+          <p class="muted small">Enforced across all S3 endpoints (PutObject, Multipart, CopyObject, POST Policy) without altering S3 protocols.</p>
           <div class="grid-4 top-gap">
-            <input id="rw-prefix" type="text" placeholder="Path/Prefix (e.g. dd/*)">
-            <input id="rw-principals" type="text" placeholder="Principals (* or accessKeys comma-sep)">
-            <input id="rw-cidrs" type="text" placeholder="Source CIDRs (optional, comma-sep)">
-            <label style="flex-direction:row;align-items:center;gap:8px;">
-              <input id="rw-owner" type="checkbox" checked> Enforce on Root/Owner
+            <label>Rule Name
+              <input id="rw-name" type="text" placeholder="e.g. Protect status/dd writes">
+            </label>
+            <label>Action
+              <select id="rw-effect"><option value="deny">DENY (Block)</option><option value="allow">ALLOW (Grant)</option></select>
+            </label>
+            <label>Operations
+              <select id="rw-op">
+                <option value="write,delete">Write &amp; Delete</option>
+                <option value="write">Write Only</option>
+                <option value="delete">Delete Only</option>
+                <option value="read">Read Only</option>
+                <option value="read,write,delete,list">All (Read/Write/Delete/List)</option>
+              </select>
+            </label>
+            <label>Target Bucket
+              <select id="rw-bucket"></select>
             </label>
           </div>
+          <div class="grid-4 top-gap">
+            <label>Folder / Prefix (optional)
+              <input id="rw-prefix" type="text" placeholder="e.g. dd/* (empty = whole bucket)">
+            </label>
+            <label>Applies to User / Principal
+              <select id="rw-principal-select"></select>
+            </label>
+            <label>Source IP / CIDR (optional)
+              <input id="rw-cidrs" type="text" placeholder="e.g. 10.171.20.0/24">
+            </label>
+            <label style="justify-content:flex-end;">
+              <span style="display:flex;align-items:center;gap:8px;">
+                <input id="rw-owner" type="checkbox" checked> Enforce even on Root/Owner
+              </span>
+            </label>
+          </div>
+          <div id="rw-live-preview" class="subcard small"></div>
           <div class="actions top-gap">
             <button id="rw-save-btn" class="btn primary">Save R/W Rule</button>
           </div>
@@ -284,7 +314,7 @@
         <div class="card">
           <h3>Active Custom R/W Rules</h3>
           <table class="table">
-            <thead><tr><th>Name</th><th>Plain-Language Rule</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Name</th><th>Plain-Language Summary</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody id="rw-tbody"></tbody>
           </table>
         </div>

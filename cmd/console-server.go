@@ -491,6 +491,13 @@ func (b *minioConsoleBackend) DeleteObject(ctx context.Context, bucket, key stri
 	}
 	if _, err := objAPI.DeleteObject(ctx, bucket, key, ObjectOptions{}); err == nil {
 		deletedAny = true
+	}
+	// Remove empty/ghost directory prefixes across erasure drives.
+	if err := func() error {
+		_, derr := objAPI.DeleteObject(ctx, bucket, key, ObjectOptions{DeletePrefix: true})
+		return derr
+	}(); err == nil {
+		deletedAny = true
 	} else if !deletedAny {
 		return err
 	}

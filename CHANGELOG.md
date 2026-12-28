@@ -2,6 +2,12 @@
 
 All notable changes to this fork (`yvcruz@gitz17.uci.cu`) will be documented in this file.
 
+## [0.4.4-yvcruz.1] - 2026-12-28
+
+### Fixed & Improved
+- **Ghost Folder Deletion:** Updated `DeleteObject` in `cmd/console-server.go` to invoke `ObjectOptions{DeletePrefix: true}` (`erasureSets.deletePrefix`) after recursive object deletion so empty/ghost directory prefixes (e.g., `bresources/pv/`) are cleanly removed across drives.
+- **Intuitive Guided Policies & R/W Rules UI:** Redesigned `Policies` and `Custom R/W Rules` tabs in `internal/adminconsole/ui/*` with dynamic Bucket and MinIO User dropdowns, Plain-Language previews, collapsible Advanced JSON, 1-click rule templates, and Enable/Disable toggles.
+
 ## [0.4.3-yvcruz.1] - 2026-12-28
 
 ### Fixed & Improved
